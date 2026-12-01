@@ -17,9 +17,10 @@ jobs:
 
       - name: Install elan & Lean 4 toolchain
         run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          TC="$(tr -d '\r\n' < lean-toolchain)"
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain "$TC"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(tr -d '\r\n' < lean-toolchain)"
+          "$HOME/.elan/bin/elan" default "$TC"
           "$HOME/.elan/bin/lean" --version
 
       - name: Static scan for forbidden tokens & zero external imports
@@ -65,11 +66,12 @@ jobs:
       - name: Compile MPSBetheOverlap.lean to .olean and run nonce-signed #print axioms audit
         run: |
           python3 - <<'PY'
-          import os, pathlib, re, secrets, subprocess, tempfile
+          import os, pathlib, re, secrets, subprocess, tempfile, textwrap
 
           src = pathlib.Path("MPSBetheOverlap.lean").read_text(encoding="utf-8")
           nonce = secrets.token_hex(16)
-          audit = f'''import Lean
+          audit = textwrap.dedent(f'''\
+          import Lean
           import Submission
           open Lean in
           #eval show CoreM Unit from do
@@ -90,7 +92,7 @@ jobs:
               for b in bad do
                 IO.println s!"UNSOLVED_BAD_AXIOM {nonce} {{b}}"
               throwError "non-standard axioms detected"
-          '''
+          ''')
           with tempfile.TemporaryDirectory() as td:
               tdp = pathlib.Path(td)
               (tdp / "Submission.lean").write_text(src, encoding="utf-8")
