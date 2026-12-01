@@ -1,0 +1,129 @@
+name: Verify Lean 4 Proof & Independent Exact Python Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  lean-verify:
+    name: Pure Lean 4.36.0 Compile & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(tr -d '\r\n' < lean-toolchain)"
+          "$HOME/.elan/bin/lean" --version
+
+      - name: Static scan for forbidden tokens & zero external imports
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          p = pathlib.Path("MPSBetheOverlap.lean")
+          src = p.read_text(encoding="utf-8")
+
+          # Strip comments/strings before scanning
+          out, i, n, depth = [], 0, len(src), 0
+          while i < n:
+              two = src[i:i+2]
+              if depth:
+                  if two == "/-": depth += 1; i += 2; continue
+                  if two == "-/": depth -= 1; i += 2; continue
+                  out.append("\n" if src[i] == "\n" else " "); i += 1; continue
+              if two == "/-": depth = 1; i += 2; continue
+              if two == "--":
+                  j = src.find("\n", i)
+                  i = n if j < 0 else j
+                  continue
+              if src[i] == '"':
+                  i += 1
+                  while i < n and src[i] != '"':
+                      i += 2 if src[i] == "\\" else 1
+                  i += 1
+                  out.append('""')
+                  continue
+              out.append(src[i]); i += 1
+          clean = "".join(out)
+
+          imports = re.findall(r"(?m)^[ \t]*import[ \t]+([^\n]+)", clean)
+          assert not imports, f"Expected zero external imports, found: {imports}"
+
+          for kw in ("sorry", "admit", "native_decide", "sorryAx", "Lean.ofReduceBool", "Lean.trustCompiler", "implemented_by", "extern", "unsafe"):
+              assert not re.search(rf"\b{re.escape(kw)}\b", clean), f"Forbidden token found: {kw}"
+          assert not re.search(r"(?m)^\s*(?:private\s+)?axiom\b", clean), "Custom axiom declaration found"
+          print(f"[PASS] Static scan passed ({len(src.splitlines())} lines, zero imports, zero sorry/axioms)")
+          PY
+
+      - name: Compile MPSBetheOverlap.lean to .olean and run nonce-signed #print axioms audit
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, secrets, subprocess, tempfile
+
+          src = pathlib.Path("MPSBetheOverlap.lean").read_text(encoding="utf-8")
+          nonce = secrets.token_hex(16)
+          audit = f'''import Lean
+          import Submission
+          open Lean in
+          #eval show CoreM Unit from do
+            let env ← getEnv
+            let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
+            let mut n : Nat := 0
+            let mut bad : Array String := #[]
+            for (c, _) in env.constants.toList do
+              if c.toString.startsWith "MPSBetheOverlap." then
+                n := n + 1
+                let axs ← _root_.Lean.collectAxioms c
+                for a in axs do
+                  unless allowed.contains a do
+                    bad := bad.push s!"{{c}} uses {{a}}"
+            if bad.isEmpty then
+              IO.println s!"UNSOLVED_AXIOMS_OK {nonce} decls={{n}}"
+            else
+              for b in bad do
+                IO.println s!"UNSOLVED_BAD_AXIOM {nonce} {{b}}"
+              throwError "non-standard axioms detected"
+          '''
+          with tempfile.TemporaryDirectory() as td:
+              tdp = pathlib.Path(td)
+              (tdp / "Submission.lean").write_text(src, encoding="utf-8")
+              (tdp / "Audit.lean").write_text(audit, encoding="utf-8")
+              r1 = subprocess.run(["lean", f"--root={tdp}", "-o", str(tdp / "Submission.olean"), str(tdp / "Submission.lean")],
+                                  cwd=tdp, capture_output=True, text=True, check=False)
+              if r1.stdout: print(r1.stdout)
+              if r1.stderr: print(r1.stderr)
+              assert r1.returncode == 0, f"Compile failed with rc={r1.returncode}"
+              assert "declaration uses 'sorry'" not in (r1.stdout + r1.stderr)
+
+              env = dict(os.environ, LEAN_PATH=str(tdp))
+              r2 = subprocess.run(["lean", f"--root={tdp}", str(tdp / "Audit.lean")],
+                                  cwd=tdp, env=env, capture_output=True, text=True, check=False)
+              out2 = r2.stdout + r2.stderr
+              print(out2)
+              assert r2.returncode == 0, f"Axiom audit failed with rc={r2.returncode}"
+              m = re.search(rf"UNSOLVED_AXIOMS_OK\s+{nonce}\s+decls=(\d+)", out2)
+              assert m and int(m.group(1)) >= 600, f"Unexpected axiom audit output: {out2}"
+              print(f"[PASS] Compiled and audited {m.group(1)} declarations cleanly (only standard axioms)")
+          PY
+
+  python-verify:
+    name: Pure-Stdlib Python Verification (YBE / RE / Overlaps / Counterexamples)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run verify_all.py
+        run: python3 verify_all.py

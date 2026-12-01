@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software or formalization, please cite it as below."
+type: software
+title: "ORB-PHYS-72 (ARXC-30110): Machine-Checked Disproofs, Exact Fixes, and Lean 4 Formalization of MPS-Bethe Overlaps for Orthogonal and Symplectic Rational Spin Chains"
+authors:
+  - alias: "sntntHb"
+repository-code: "https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap"
+url: "https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-01"
+keywords:
+  - integrable-spin-chains
+  - mps-bethe-overlap
+  - yangians
+  - lean4
+  - formal-verification
+  - orb-phys-72
+  - arxc-30110
+references:
+  - type: article
+    title: "Exact overlaps for all integrable two-site boundary states of so(N) and sp(2n) spin chains"
+    authors:
+      - family-names: Gombor
+        given-names: Tamas
+    year: 2025
+    identifiers:
+      - type: other
+        value: "arXiv:2505.20234"

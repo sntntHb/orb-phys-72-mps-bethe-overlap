@@ -1,0 +1,40 @@
+{
+  "title": "ORB-PHYS-72 (ARXC-30110): Machine-Checked Disproofs, Exact Fixes, and Lean 4 Formalization of MPS-Bethe Overlaps for Orthogonal and Symplectic Rational Spin Chains",
+  "upload_type": "software",
+  "description": "Resolves OpenProblemBench ORB-PHYS-72 (ARXC-30110) via complete machine-checked disproofs and exact fixes of two published claims in Section 6 of Gombor (arXiv:2505.20234, JHEP 10 (2025) 035; arXiv:2410.23282): (1) refutes selection rule Eq. (2994) and restores the missing G^(2m+1) operator for Y(sp_{4m}, sp_{2m}+sp_{2m}) via a non-singular L=4 spin-chain counterexample with universal transfer-matrix eigenstate proof sp4_L4_v2_is_exact_eigenstate and exact overlap^2 = 2/5 != 0; (2) refutes the chiral so_{2n} square-root factor Eq. (2613) (u^2+1 -> u^2+1/4) with universal Y(so_4, so_2+so_2) reflection equation, L=4 eigenstate proof so4_L4_v_is_exact_eigenstate, and exact 1/144 vs 1/1521 (rel_err 153/169) refutation; and (3) formalizes the representation-independent nested K-matrix, quantum minor, Cartan commutativity, spectral-shift, intra-pair Omega-factor, block Gaudin, and Korepin uniqueness core in pure Lean 4 v4.36.0 core (2,609 lines, 654 audited declarations, zero external imports, zero sorry) alongside pure-stdlib Python checks (verify_all.py). Residual all-rank universal-proof gaps are transparently documented.",
+  "creators": [
+    {
+      "name": "sntntHb",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "integrable spin chains",
+    "matrix product states",
+    "Bethe ansatz",
+    "orthogonal and symplectic Yangians",
+    "reflection equation",
+    "formal verification",
+    "Lean 4",
+    "ORB-PHYS-72",
+    "ARXC-30110"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://arxiv.org/abs/2505.20234",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://arxiv.org/abs/2410.23282",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/Okidoki9903/unsolved-science/pull/3395",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
