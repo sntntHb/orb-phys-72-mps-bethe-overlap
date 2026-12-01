@@ -1,10 +1,14 @@
 # ORB-PHYS-72 (`ARXC-30110`): Machine-Checked Disproofs, Exact Fixes, and Lean 4 Formalization of MPS–Bethe Overlaps for $\mathfrak{so}_N$ and $\mathfrak{sp}_{2n}$ Spin Chains
 
 [![Verify Lean 4 Proof & Independent Exact Python Checks](https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap/actions/workflows/verify.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24713558.svg)](https://doi.org/10.5281/zenodo.24713558)
 
 **Scope & Honest Status:** Complete machine-checked **disproofs and exact fixes** of two published claims in Section 6 of Gombor ([`arXiv:2505.20234`](https://arxiv.org/abs/2505.20234), JHEP 10 (2025) 035; also [`arXiv:2410.23282`](https://arxiv.org/abs/2410.23282), PRL 2025), together with a pure Lean 4 `v4.36.0` formalization of the representation-independent nested $K$-matrix algebraic core and universal $L=4$ spin-chain transfer-matrix eigenstate certificates. Three residual open gaps for an unconditional all-rank ($n \to \infty$) proof are transparently documented in [`paper/ORB_PHYS_72_REPORT.md`](paper/ORB_PHYS_72_REPORT.md#4-honest-assessment-of-remaining-gaps-for-an-unconditional-all-rank-proof).
 
 - **Unsolved Science PR:** [Okidoki9903/unsolved-science#3395](https://github.com/Okidoki9903/unsolved-science/pull/3395)
+- **Zenodo Record:** [`https://zenodo.org/records/24713558`](https://zenodo.org/records/24713558)
+- **Version DOI (v1.0.0):** [`10.5281/zenodo.24713558`](https://doi.org/10.5281/zenodo.24713558)
+- **Concept DOI (All Versions):** [`10.5281/zenodo.24713557`](https://doi.org/10.5281/zenodo.24713557)
 
 ---
 

@@ -6,6 +6,14 @@ authors:
   - alias: "sntntHb"
 repository-code: "https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap"
 url: "https://github.com/sntntHb/orb-phys-72-mps-bethe-overlap"
+doi: "10.5281/zenodo.24713558"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24713558"
+    description: "Zenodo Version DOI (v1.0.0)"
+  - type: doi
+    value: "10.5281/zenodo.24713557"
+    description: "Zenodo Concept DOI (all versions)"
 license: MIT
 version: "1.0.0"
 date-released: "2026-12-01"
