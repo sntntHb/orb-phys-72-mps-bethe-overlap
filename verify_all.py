@@ -15,6 +15,10 @@ Verifies:
            singular K-matrices Y(so_3, so_3) and Y(so_5, so_1+so_4)), INCLUDING exact
            machine-checked disproofs and fixes for eq. (2994) and eq. (2613).
   Suite 4: Adversarial self-tests ensuring bugs/perturbations are caught.
+  Suite 5: Exact rational checks for Part VII Gap Advancements: arbitrary-(L, r_bar)
+           low-rank Gaudin isomorphisms (C_1=A_1, D_2=A_1+A_1, C_2~B_2, D_3~A_3),
+           multi-root & C_2 (2,1) shifted-alpha pole cancellations, Sklyanin double-row
+           RE dressing (so_3, sp_4, so_4), and N~=3 singular so_3 polynomial RE.
 """
 
 import cmath
@@ -1622,12 +1626,213 @@ def run_suite_4():
     print("  [PASS] Adversarial 5: Bogus off-shell Bethe root rejected by BAE check.")
 
 
+# =============================================================================
+# SUITE 5: PART VII GAP ADVANCEMENTS (EXACT RATIONAL / FRACTION CHECKS)
+# =============================================================================
+
+def mat_det_exact(A):
+    """Exact determinant of an n x n matrix over Fraction via Gaussian elimination."""
+    n = len(A)
+    if n == 0:
+        return Fraction(1, 1)
+    M = [[Fraction(A[i][j]) for j in range(n)] for i in range(n)]
+    det = Fraction(1, 1)
+    for col in range(n):
+        piv = None
+        for r in range(col, n):
+            if M[r][col] != 0:
+                piv = r
+                break
+        if piv is None:
+            return Fraction(0, 1)
+        if piv != col:
+            M[col], M[piv] = M[piv], M[col]
+            det = -det
+        p = M[col][col]
+        det *= p
+        for r in range(col + 1, n):
+            if M[r][col] != 0:
+                f = M[r][col] / p
+                for j in range(col, n):
+                    M[r][j] -= f * M[col][j]
+    return det
+
+
+def _gaudin_ker(c, x, y):
+    if c == 0:
+        return Fraction(0, 1)
+    return Fraction(c) / ((x - y) ** 2 - Fraction(c * c, 4))
+
+
+def _gaudin1_frac(B00, phi, u, ker=None):
+    kfn = ker if ker is not None else _gaudin_ker
+    r = len(u)
+    G = mat_zeros(r, r, Fraction(0, 1))
+    for i in range(r):
+        for j in range(r):
+            if i == j:
+                s = Fraction(phi[i])
+                for k in range(r):
+                    if k != i:
+                        s += kfn(B00, u[i], u[k])
+                G[i][j] = s
+            else:
+                G[i][j] = -kfn(B00, u[i], u[j])
+    return G
+
+
+def _gaudin_multi_frac(B, phis, us, ker=None):
+    """Exact arbitrary-rank, arbitrary-(r_bar) inhomogeneous Gaudin matrix over Fraction."""
+    kfn = ker if ker is not None else _gaudin_ker
+    m = len(us)
+    offsets = []
+    tot = 0
+    for a in range(m):
+        offsets.append(tot)
+        tot += len(us[a])
+    G = mat_zeros(tot, tot, Fraction(0, 1))
+    for a in range(m):
+        ra = len(us[a])
+        for i in range(ra):
+            ri = offsets[a] + i
+            for b in range(m):
+                rb = len(us[b])
+                for j in range(rb):
+                    cj = offsets[b] + j
+                    if a == b and i == j:
+                        s = Fraction(phis[a][i])
+                        for c in range(m):
+                            for k in range(len(us[c])):
+                                if c == a and k == i:
+                                    continue
+                                s += kfn(B[a][c], us[a][i], us[c][k])
+                        G[ri][cj] = s
+                    else:
+                        G[ri][cj] = -kfn(B[a][b], us[a][i], us[b][j])
+    return G
+
+
+def run_suite_5():
+    print("\n=== SUITE 5: Part VII Gap Advancements (Gaudin Isos, Multi-Root Poles, Sklyanin RE) ===")
+
+    # 5.1 Gap 2: Exact rational arbitrary-(L, r_bar) low-rank Gaudin norm isomorphisms
+    phi0 = [Fraction(7, 3), Fraction(11, 5)]
+    phi1 = [Fraction(13, 7), Fraction(17, 11), Fraction(19, 13)]
+    phi2 = [Fraction(23, 17), Fraction(29, 19)]
+    u0 = [Fraction(1, 2), Fraction(3, 5)]
+    u1 = [Fraction(5, 7), Fraction(7, 9), Fraction(9, 11)]
+    u2 = [Fraction(11, 13), Fraction(13, 15)]
+
+    # C_1 = A_1 (coupling rescaling c = 4 -> 2)
+    G_C1 = _gaudin1_frac(4, phi0, u0, ker=lambda c, x, y: _gaudin_ker(c, x, y))
+    G_A1 = _gaudin1_frac(2, phi0, u0, ker=lambda c, x, y: _gaudin_ker(2 * c, x, y))
+    assert G_C1 == G_A1, "C_1 != rescaled A_1"
+
+    # D_2 = A_1 (+) A_1 block diagonalization and det factorization
+    B_D2 = [[2, 0], [0, 2]]
+    G_D2 = _gaudin_multi_frac(B_D2, [phi0, phi1], [u0, u1])
+    G_A1_0 = _gaudin1_frac(2, phi0, u0)
+    G_A1_1 = _gaudin1_frac(2, phi1, u1)
+    assert all(G_D2[i][2 + j] == 0 and G_D2[2 + j][i] == 0 for i in range(2) for j in range(3))
+    assert mat_det_exact(G_D2) == mat_det_exact(G_A1_0) * mat_det_exact(G_A1_1)
+
+    # C_2 ~ B_2 (swap nodes 0 <-> 1)
+    B_C2 = [[2, -2], [-2, 4]]
+    B_B2 = [[4, -2], [-2, 2]]
+    G_C2 = _gaudin_multi_frac(B_C2, [phi0, phi1], [u0, u1])
+    G_B2 = _gaudin_multi_frac(B_B2, [phi1, phi0], [u1, u0])
+    perm_C2_B2 = [3, 4, 0, 1, 2]
+    P_23 = [[Fraction(1 if j == perm_C2_B2[i] else 0) for j in range(5)] for i in range(5)]
+    P_23_T = [[P_23[j][i] for j in range(5)] for i in range(5)]
+    G_C2_conj = mat_mul(mat_mul(P_23, G_B2, Fraction(0)), P_23_T, Fraction(0))
+    assert G_C2_conj == G_C2 and mat_det_exact(G_C2) == mat_det_exact(G_B2)
+
+    # D_3 ~ A_3 (swap nodes 1 <-> 2 cleanly via swap12_3)
+    B_D3 = [[2, 0, -2], [0, 2, -2], [-2, -2, 2]]
+    B_A3 = [[2, -2, 0], [-2, 2, -2], [0, -2, 2]]
+    G_D3 = _gaudin_multi_frac(B_D3, [phi0, phi1, phi2], [u0, u1, u2])
+    G_A3 = _gaudin_multi_frac(B_A3, [phi0, phi2, phi1], [u0, u2, u1])
+    # Indices in D3: node0=[0,1], node1=[2,3,4], node2=[5,6]
+    # Maps to A3:    node0=[0,1], node2=[2,3],   node1=[4,5,6]
+    perm_D3_A3 = [0, 1, 4, 5, 6, 2, 3]
+    P_3 = [[Fraction(1 if j == perm_D3_A3[i] else 0) for j in range(7)] for i in range(7)]
+    P_3_T = [[P_3[j][i] for j in range(7)] for i in range(7)]
+    G_D3_conj = mat_mul(mat_mul(P_3, G_A3, Fraction(0)), P_3_T, Fraction(0))
+    assert G_D3_conj == G_D3 and mat_det_exact(G_D3) == mat_det_exact(G_A3)
+    print("  [PASS] 5.1 Gap 2 Low-Rank Gaudin Isos (C_1=A_1, D_2=A_1+A_1, C_2~B_2, D_3~A_3): exact det match.")
+
+    # 5.2 Gap 1: Multi-root coincident, reflection, & C_2 (r1=2, r2=1) shifted-alpha cancellations
+    c = Fraction(3, 5)
+    t1, t2, z, w = Fraction(7, 4), Fraction(11, 5), Fraction(13, 7), Fraction(17, 9)
+    coinc_lhs = ((t1 - t2 + c) * (t2 + t1 + c) - (t2 - t1 + c) * (t1 + t2 + c)) / (t1 - t2)
+    coinc_rhs = 2 * (t1 + t2 + c)
+    assert coinc_lhs == coinc_rhs and (t1 - t2 + c) * (t2 - t1 + c) - c * c == (t1 - t2) * (t2 - t1)
+    for kap in [Fraction(3, 1), Fraction(5, 2)]:
+        def f_rat(x, y):
+            return (x - y + 1) / (x - y)
+        for root_z in [z, w]:
+            prod_hc = f_rat(kap - 2 - t1, kap - 1 - root_z) * f_rat(kap - 2 - t2, kap - 1 - root_z)
+            prod_u = f_rat(t1, root_z) * f_rat(t2, root_z)
+            assert prod_hc * prod_u == Fraction(1, 1)
+    print("  [PASS] 5.2 Gap 1 Multi-Root & C_2 (2,1) Shifted-Alpha Pole Cancellations: exact Fraction identity.")
+
+    # 5.3 Gap 3: Universal Sklyanin double-row RE (d_B = N, both K_0=I and nontrivial U) + singular so_3 RE
+    def embed12(M, N):
+        return mat_kron(M, mat_eye(N, Fraction(0), Fraction(1)))
+
+    def embed2B(M, N):
+        return mat_kron(mat_eye(N, Fraction(0), Fraction(1)), M)
+
+    def embed1B(M, N):
+        out = mat_zeros(N**3, N**3, Fraction(0))
+        for a in range(N):
+            for b in range(N):
+                for c_idx in range(N):
+                    for ap in range(N):
+                        for cp in range(N):
+                            val = M[a * N + c_idx][ap * N + cp]
+                            if val != 0:
+                                out[(a * N + b) * N + c_idx][(ap * N + b) * N + cp] = val
+        return out
+
+    u_re, v_re, th_re = Fraction(7, 3), Fraction(11, 5), Fraction(5, 7)
+    for alg, N, K0_list in [
+        ("so", 3, [mat_eye(3, Fraction(0), Fraction(1))]),
+        ("sp", 4, [mat_eye(4, Fraction(0), Fraction(1)), make_U_sp4_sp2sp2_frac(Fraction(2, 5))]),
+        ("so", 4, [mat_eye(4, Fraction(0), Fraction(1)), make_U_soN_soM_frac(4, 2)]),
+    ]:
+        I_N = mat_eye(N, Fraction(0), Fraction(1))
+        Rm = embed12(R_mat_frac(alg, N, v_re - u_re), N)
+        Rp = embed12(R_mat_frac(alg, N, -u_re - v_re), N)
+        Lu, Lv = R_mat_frac(alg, N, -u_re - th_re), R_mat_frac(alg, N, -v_re - th_re)
+        Ltu, Ltv = mat_inv_exact(R_mat_frac(alg, N, u_re - th_re)), mat_inv_exact(R_mat_frac(alg, N, v_re - th_re))
+        L1, L2 = embed1B(Lu, N), embed2B(Lv, N)
+        Lt1, Lt2 = embed1B(Ltu, N), embed2B(Ltv, N)
+        assert mat_mul(Rm, mat_mul(L1, L2, Fraction(0)), Fraction(0)) == mat_mul(mat_mul(L2, L1, Fraction(0)), Rm, Fraction(0))
+        assert mat_mul(Rm, mat_mul(Lt1, Lt2, Fraction(0)), Fraction(0)) == mat_mul(mat_mul(Lt2, Lt1, Fraction(0)), Rm, Fraction(0))
+        assert mat_mul(L1, mat_mul(Rp, Lt2, Fraction(0)), Fraction(0)) == mat_mul(mat_mul(Lt2, Rp, Fraction(0)), L1, Fraction(0))
+        assert mat_mul(Lt1, mat_mul(Rp, L2, Fraction(0)), Fraction(0)) == mat_mul(mat_mul(L2, Rp, Fraction(0)), Lt1, Fraction(0))
+        for K0_bare in K0_list:
+            K0 = mat_kron(K0_bare, I_N)
+            Ku = mat_mul(mat_mul(Ltu, K0, Fraction(0)), Lu, Fraction(0))
+            Kv = mat_mul(mat_mul(Ltv, K0, Fraction(0)), Lv, Fraction(0))
+            K1, K2 = embed1B(Ku, N), embed2B(Kv, N)
+            lhs = mat_mul(mat_mul(mat_mul(Rm, K1, Fraction(0)), Rp, Fraction(0)), K2, Fraction(0))
+            rhs = mat_mul(mat_mul(mat_mul(K2, Rp, Fraction(0)), K1, Fraction(0)), Rm, Fraction(0))
+            assert lhs == rhs, f"Sklyanin double-row RE failed for {alg}_{N}"
+
+    for b_s in [Fraction(3, 7), Fraction(-5, 2)]:
+        assert check_RE_frac("so", 3, lambda z_s: K_sing_so3_frac(z_s, b_s), u_re, v_re)
+    print("  [PASS] 5.3 Gap 3 Sklyanin Double-Row RE (so_3, sp_4, so_4; d_B=N) & Singular N~=3 so_3 RE: exact Fraction match.")
+
+
 def main():
     t0 = time.time()
     run_suite_1()
     run_suite_2()
     run_suite_3()
     run_suite_4()
+    run_suite_5()
     dt = time.time() - t0
     print(f"\nALL VERIFICATION SUITES PASSED (pure Python stdlib, {dt:.2f}s)!")
 

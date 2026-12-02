@@ -2606,4 +2606,1581 @@ theorem so4_L4_v_exact_disproof :
 
 end Counterexamples
 
+section PartVII_GapResolutions
+
+/-!
+## Part VII: Gap Advancements Across Gaps 1, 2, and 3
+
+1. **Gap 2 (Arbitrary-`L`, Arbitrary-`r̄` Low-Rank `C_n`/`D_n` Gaudin Norm Isomorphisms)**:
+   - Exact row-last Laplace determinant `detLast` on `IMat n n` and unconditional block-diagonal
+     determinant factorization `det_block_diag_eq`: `detLast (diagBlock A D) = detLast A * detLast D`
+     for ALL `r1 r2 : Nat` and ALL matrices `A : IMat r1 r1`, `D : IMat r2 r2`.
+   - Exact arbitrary-`r̄`, arbitrary-chain-data (`phi`, `u`, `K`) Gaudin matrix identities:
+     - `C1_gaudin_eq_A1` (`C_1` equals rescaled `A_1` for arbitrary `r1`),
+     - `D2_gaudin_block_diag` & `D2_gaudin_det_factorization` (`D_2 = A_1 ⊕ A_1` & `det = det * det`
+       for arbitrary `r1, r2`),
+     - `C2_gaudin_iso_B2` (orthogonal permutation `P * G_{C_2}(r1, r2) * P^T = G_{B_2}(r2, r1)`
+       for arbitrary `r1, r2`, reducing `C_2` to the proved `B_2` Gaudin norm theorem),
+     - `D3_gaudin_iso_A3` (orthogonal permutation `P * G_{D_3}(r0, r1, r2) * P^T = G_{A_3}(r0, r2, r1)`
+       swapping nodes `1 ↔ 2` for arbitrary `r0, r1, r2`).
+2. **Gap 1 (Arbitrary-`L` Shifted-`α` & Spurious-Pole Cancellations)**:
+   - Rank-1 two-root coincident-pole cancellation, reflection-pair residue cancellation, and
+     two-root highest-weight HC pole cancellation (`int` and `halfint`).
+   - Coupled rank-2 `C_2 = sp_4` `(r1, r2) = (2, 1)` outer-inner shifted-`α` rational cancellation.
+3. **Gap 3 (Universal Noncommutative Sklyanin Double-Row Dressing & `Ñ = 3, 4` Singular Blocks)**:
+   - Representation-independent theorem `sklyanin_double_row_re` over arbitrary `AssocAlg S R`
+     and its singular-identity corollary `sklyanin_double_row_re_singular_identity` (`K_0 = 1`),
+     covering arbitrary `Ñ`-dimensional evaluation/singular-block embeddings including `Ñ = 3, 4`.
+   - Exact all-`(U, V, b)` polynomial reflection equation `so3_singular_block_re_all_uv` for
+     `K_{sing, so_3}(U/4, b)` over `Int` (complementing Part V/VI's `sp_4` & `so_4` at `Ñ = 4`).
+-/
+
+/-! ### Part VII-A: Block-Diagonal Determinant & Low-Rank Gaudin Norm Isomorphisms -/
+
+def signPow (k : Nat) : Int :=
+  if k % 2 = 0 then 1 else -1
+
+def skipIdx {n : Nat} (k : Fin (n + 1)) (j : Fin n) : Fin (n + 1) :=
+  if j.val < k.val then ⟨j.val, by omega⟩ else ⟨j.val + 1, by omega⟩
+
+def matMinorLast {n : Nat} (A : IMat (n + 1) (n + 1)) (col : Fin (n + 1)) : IMat n n :=
+  fun i j => A ⟨i.val, by omega⟩ (skipIdx col j)
+
+def detLast : {n : Nat} → IMat n n → Int
+  | 0, _ => 1
+  | n + 1, A =>
+      finSum (fun col : Fin (n + 1) =>
+        signPow (n + col.val) * A ⟨n, by omega⟩ col * detLast (matMinorLast A col))
+
+def diagBlock {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2) : IMat (r1 + r2) (r1 + r2) :=
+  fun i j =>
+    if hi : i.val < r1 then
+      if hj : j.val < r1 then A ⟨i.val, hi⟩ ⟨j.val, hj⟩ else 0
+    else
+      if hj : j.val < r1 then 0 else D ⟨i.val - r1, by omega⟩ ⟨j.val - r1, by omega⟩
+
+theorem diagBlock_lt_lt {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2)
+    (i j : Fin (r1 + r2)) (hi : i.val < r1) (hj : j.val < r1) :
+    diagBlock A D i j = A ⟨i.val, hi⟩ ⟨j.val, hj⟩ := by
+  simp [diagBlock, hi, hj]
+
+theorem diagBlock_lt_ge {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2)
+    (i j : Fin (r1 + r2)) (hi : i.val < r1) (hj : ¬ j.val < r1) :
+    diagBlock A D i j = 0 := by
+  simp [diagBlock, hi, hj]
+
+theorem diagBlock_ge_lt {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2)
+    (i j : Fin (r1 + r2)) (hi : ¬ i.val < r1) (hj : j.val < r1) :
+    diagBlock A D i j = 0 := by
+  simp [diagBlock, hi, hj]
+
+theorem diagBlock_ge_ge {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2)
+    (i j : Fin (r1 + r2)) (hi : ¬ i.val < r1) (hj : ¬ j.val < r1) :
+    diagBlock A D i j = D ⟨i.val - r1, by omega⟩ ⟨j.val - r1, by omega⟩ := by
+  simp [diagBlock, hi, hj]
+
+theorem finSum_split (r1 r2 : Nat) (f : Fin (r1 + r2) → Int) :
+    finSum f =
+      finSum (fun i : Fin r1 => f ⟨i.val, by omega⟩) +
+      finSum (fun j : Fin r2 => f ⟨r1 + j.val, by omega⟩) := by
+  induction r2 with
+  | zero =>
+    change finSum f = finSum (fun i : Fin r1 => f ⟨i.val, by omega⟩) + 0
+    rw [Int.add_zero]
+    congr 1
+  | succ k ih =>
+    have hsplit : finSum f =
+        finSum (fun t : Fin (r1 + k) => f ⟨t.val, by omega⟩) + f ⟨r1 + k, by omega⟩ := rfl
+    rw [hsplit, ih (fun t : Fin (r1 + k) => f ⟨t.val, by omega⟩)]
+    have hr : finSum (fun j : Fin (k + 1) => f ⟨r1 + j.val, by omega⟩) =
+        finSum (fun j : Fin k => f ⟨r1 + j.val, by omega⟩) + f ⟨r1 + k, by omega⟩ := rfl
+    rw [hr, Int.add_assoc]
+
+theorem finSum_eq_zero_of {n : Nat} (f : Fin n → Int) (h : ∀ i : Fin n, f i = 0) :
+    finSum f = 0 := by
+  have hfn : f = (fun _ => 0) := funext h
+  rw [hfn, finSum_zero]
+
+theorem detLast_congr {n : Nat} (A B : IMat n n) (h : ∀ i j : Fin n, A i j = B i j) :
+    detLast A = detLast B := by
+  have hab : A = B := funext (fun i => funext (fun j => h i j))
+  rw [hab]
+
+theorem skipIdx_shifted_lt {r1 k : Nat} (jcol : Fin (k + 1)) (j : Fin (r1 + k)) (hj : j.val < r1) :
+    skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j = ⟨j.val, by omega⟩ := by
+  apply Fin.ext
+  have hlt : j.val < r1 + jcol.val := by omega
+  simp [skipIdx, hlt]
+
+theorem skipIdx_shifted_ge {r1 k : Nat} (jcol : Fin (k + 1)) (j : Fin (r1 + k)) (hj : ¬ j.val < r1) :
+    (skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val =
+      r1 + (skipIdx jcol ⟨j.val - r1, by omega⟩).val := by
+  simp only [skipIdx]
+  by_cases hcmp : j.val - r1 < jcol.val
+  · have hlt : j.val < r1 + jcol.val := by omega
+    simp [hlt, hcmp]
+    omega
+  · have hge : ¬ (j.val < r1 + jcol.val) := by omega
+    simp [hge, hcmp]
+    omega
+
+theorem matMinorLast_diagBlock {r1 k : Nat} (A : IMat r1 r1) (D : IMat (k + 1) (k + 1))
+    (jcol : Fin (k + 1)) :
+    ∀ i j : Fin (r1 + k),
+      matMinorLast (n := r1 + k) (diagBlock (r1 := r1) (r2 := k + 1) A D)
+          ⟨r1 + jcol.val, by omega⟩ i j =
+      diagBlock (r1 := r1) (r2 := k) A (matMinorLast (n := k) D jcol) i j := by
+  intro i j
+  simp only [matMinorLast]
+  by_cases hi : i.val < r1
+  · by_cases hj : j.val < r1
+    · have hsk := skipIdx_shifted_lt jcol j hj
+      have h1 : (skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val < r1 := by
+        rw [hsk]; exact hj
+      rw [diagBlock_lt_lt A D _ _ hi h1, diagBlock_lt_lt A (matMinorLast D jcol) i j hi hj]
+      exact congrArg (A ⟨i.val, hi⟩) (Fin.ext (by dsimp only; rw [hsk]))
+    · have hsk := skipIdx_shifted_ge jcol j hj
+      have h1 : ¬ ((skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val < r1) := by omega
+      rw [diagBlock_lt_ge A D _ _ hi h1, diagBlock_lt_ge A (matMinorLast D jcol) i j hi hj]
+  · by_cases hj : j.val < r1
+    · have hsk := skipIdx_shifted_lt jcol j hj
+      have h1 : (skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val < r1 := by
+        rw [hsk]; exact hj
+      rw [diagBlock_ge_lt A D _ _ hi h1, diagBlock_ge_lt A (matMinorLast D jcol) i j hi hj]
+    · have hsk := skipIdx_shifted_ge jcol j hj
+      have h1 : ¬ ((skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val < r1) := by omega
+      rw [diagBlock_ge_ge A D _ _ hi h1, diagBlock_ge_ge A (matMinorLast D jcol) i j hi hj]
+      simp only [matMinorLast]
+      have e1 : (⟨(⟨i.val, by omega⟩ : Fin (r1 + (k + 1))).val - r1, by omega⟩ : Fin (k + 1)) =
+          ⟨i.val - r1, by omega⟩ := Fin.ext rfl
+      have e2 : (⟨(skipIdx (n := r1 + k) ⟨r1 + jcol.val, by omega⟩ j).val - r1, by omega⟩ : Fin (k + 1)) =
+          skipIdx jcol ⟨j.val - r1, by omega⟩ :=
+        Fin.ext (by dsimp only; rw [hsk]; omega)
+      rw [e1, e2]
+
+/-- **Unconditional Block-Diagonal Determinant Factorization**:
+    For ANY dimensions `r1, r2 : Nat` and ANY integer matrices `A : IMat r1 r1`, `D : IMat r2 r2`,
+    `detLast (diagBlock A D) = detLast A * detLast D`. -/
+theorem det_block_diag_eq {r1 r2 : Nat} (A : IMat r1 r1) (D : IMat r2 r2) :
+    detLast (diagBlock A D) = detLast A * detLast D := by
+  induction r2 with
+  | zero =>
+    have hD : detLast D = 1 := rfl
+    rw [hD, Int.mul_one]
+    apply detLast_congr
+    intro i j
+    exact diagBlock_lt_lt A D i j i.isLt j.isLt
+  | succ k ih =>
+    change detLast (diagBlock (r1 := r1) (r2 := k + 1) A D) = detLast A *
+      finSum (fun col : Fin (k + 1) =>
+        signPow (k + col.val) * D ⟨k, by omega⟩ col * detLast (matMinorLast D col))
+    have hdet : detLast (diagBlock (r1 := r1) (r2 := k + 1) A D) =
+        finSum (fun col : Fin (r1 + (k + 1)) =>
+          signPow ((r1 + k) + col.val) * diagBlock (r1 := r1) (r2 := k + 1) A D ⟨r1 + k, by omega⟩ col *
+            detLast (matMinorLast (n := r1 + k) (diagBlock (r1 := r1) (r2 := k + 1) A D) col)) := rfl
+    rw [hdet]
+    have hsplit := finSum_split r1 (k + 1)
+      (fun col : Fin (r1 + (k + 1)) =>
+        signPow ((r1 + k) + col.val) * diagBlock (r1 := r1) (r2 := k + 1) A D ⟨r1 + k, by omega⟩ col *
+          detLast (matMinorLast (n := r1 + k) (diagBlock (r1 := r1) (r2 := k + 1) A D) col))
+    rw [hsplit]
+    have hzero : finSum (fun i : Fin r1 =>
+        signPow ((r1 + k) + i.val) *
+          diagBlock (r1 := r1) (r2 := k + 1) A D ⟨r1 + k, by omega⟩ ⟨i.val, by omega⟩ *
+          detLast (matMinorLast (n := r1 + k) (diagBlock (r1 := r1) (r2 := k + 1) A D) ⟨i.val, by omega⟩)) = 0 := by
+      apply finSum_eq_zero_of
+      intro i
+      have hhi : ¬ (r1 + k < r1) := by omega
+      rw [diagBlock_ge_lt A D _ _ hhi i.isLt]
+      simp
+    rw [hzero, Int.zero_add, finSum_mul_left]
+    congr 1
+    funext col
+    have hhi : ¬ (r1 + k < r1) := by omega
+    have hhj : ¬ (r1 + col.val < r1) := by omega
+    have hrow : diagBlock (r1 := r1) (r2 := k + 1) A D ⟨r1 + k, by omega⟩ ⟨r1 + col.val, by omega⟩ =
+        D ⟨k, by omega⟩ col := by
+      rw [diagBlock_ge_ge A D _ _ hhi hhj]
+      congr 1
+      · exact Fin.ext (by dsimp only; omega)
+      · exact Fin.ext (by dsimp only; omega)
+    have hmin : detLast (matMinorLast (n := r1 + k) (diagBlock (r1 := r1) (r2 := k + 1) A D)
+          ⟨r1 + col.val, by omega⟩) =
+        detLast A * detLast (matMinorLast D col) := by
+      rw [detLast_congr _ (diagBlock (r1 := r1) (r2 := k) A (matMinorLast (n := k) D col))
+            (matMinorLast_diagBlock A D col)]
+      exact ih (matMinorLast D col)
+    have hsign : signPow ((r1 + k) + (r1 + col.val)) = signPow (k + col.val) := by
+      have hp : ((r1 + k) + (r1 + col.val)) % 2 = (k + col.val) % 2 := by omega
+      simp [signPow, hp]
+    rw [hrow, hmin, hsign]
+    rw [← Int.mul_assoc (signPow (k + col.val) * D ⟨k, by omega⟩ col) (detLast A),
+        Int.mul_comm (signPow (k + col.val) * D ⟨k, by omega⟩ col) (detLast A),
+        Int.mul_assoc (detLast A)]
+
+/-! #### Arbitrary-Chain, Arbitrary-`r̄` Multi-Node Gaudin Matrix Isomorphisms -/
+
+def matTranspose {m n : Nat} (A : IMat m n) : IMat n m := fun i j => A j i
+
+def permMat {m n : Nat} (σ : Fin m → Fin n) : IMat m n :=
+  fun i j => if σ i = j then 1 else 0
+
+theorem permMat_conj {m n : Nat} (σ : Fin m → Fin n) (M : IMat n n) (i j : Fin m) :
+    matMul (matMul (permMat σ) M) (matTranspose (permMat σ)) i j = M (σ i) (σ j) := by
+  simp only [matMul, matTranspose, permMat]
+  have hcol : ∀ k : Fin n,
+      finSum (fun r : Fin n => (if σ i = r then (1 : Int) else 0) * M r k) = M (σ i) k := by
+    intro k
+    exact finSum_delta_left (σ i) (fun r => M r k)
+  simp only [hcol]
+  have hrow : finSum (fun k : Fin n => M (σ i) k * (if σ j = k then (1 : Int) else 0)) =
+      M (σ i) (σ j) := by
+    have h1 : (fun k : Fin n => M (σ i) k * (if σ j = k then (1 : Int) else 0)) =
+        (fun k : Fin n => M (σ i) k * (if k = σ j then (1 : Int) else 0)) := by
+      funext k
+      have heq : (σ j = k) = (k = σ j) := propext eq_comm
+      simp only [heq]
+    rw [h1]
+    exact finSum_delta_right (σ j) (fun k => M (σ i) k)
+  exact hrow
+
+theorem matMul_matId_right {m n : Nat} (A : IMat m n) :
+    matMul A (matId n) = A := by
+  funext i j
+  exact finSum_delta_right j (fun k => A i k)
+
+theorem permMat_orthogonal {m n : Nat} (σ : Fin m → Fin n) (σInv : Fin n → Fin m)
+    (hL : ∀ i : Fin m, σInv (σ i) = i) :
+    matMul (permMat σ) (matTranspose (permMat σ)) = matId m := by
+  funext i j
+  have h := permMat_conj σ (matId n) i j
+  rw [matMul_matId_right (permMat σ)] at h
+  rw [h]
+  simp only [matId]
+  have heq : (σ i = σ j) ↔ (i = j) := by
+    constructor
+    · intro h1; calc i = σInv (σ i) := (hL i).symm
+        _ = σInv (σ j) := congrArg σInv h1
+        _ = j := hL j
+    · intro h1; exact congrArg σ h1
+  by_cases hij : i = j
+  · simp [hij]
+  · have hs : σ i ≠ σ j := fun h1 => hij (heq.mp h1)
+    simp [hij]
+    exact fun h1 => hs h1
+
+def gaudin1 (r1 : Nat) (B00 : Int) (phi : Fin r1 → Int) (u : Fin r1 → Int)
+    (ker : Int → Int → Int → Int) : IMat r1 r1 :=
+  fun i j =>
+    if i = j then
+      phi i + finSum (fun k : Fin r1 => if k = i then 0 else ker B00 (u i) (u k))
+    else
+      -ker B00 (u i) (u j)
+
+def gaudin2 (r1 r2 : Nat) (B00 B01 B11 : Int)
+    (phi0 : Fin r1 → Int) (phi1 : Fin r2 → Int)
+    (u0 : Fin r1 → Int) (u1 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) : IMat (r1 + r2) (r1 + r2) :=
+  fun i j =>
+    if hi : i.val < r1 then
+      let ii : Fin r1 := ⟨i.val, hi⟩
+      if hj : j.val < r1 then
+        let jj : Fin r1 := ⟨j.val, hj⟩
+        if ii = jj then
+          phi0 ii
+          + finSum (fun k : Fin r1 => if k = ii then 0 else ker B00 (u0 ii) (u0 k))
+          + finSum (fun k : Fin r2 => ker B01 (u0 ii) (u1 k))
+        else
+          -ker B00 (u0 ii) (u0 jj)
+      else
+        -ker B01 (u0 ii) (u1 ⟨j.val - r1, by omega⟩)
+    else
+      let ii : Fin r2 := ⟨i.val - r1, by omega⟩
+      if hj : j.val < r1 then
+        -ker B01 (u1 ii) (u0 ⟨j.val, hj⟩)
+      else
+        let jj : Fin r2 := ⟨j.val - r1, by omega⟩
+        if ii = jj then
+          phi1 ii
+          + finSum (fun k : Fin r2 => if k = ii then 0 else ker B11 (u1 ii) (u1 k))
+          + finSum (fun k : Fin r1 => ker B01 (u1 ii) (u0 k))
+        else
+          -ker B11 (u1 ii) (u1 jj)
+
+def gaudin3 (r0 r1 r2 : Nat) (B : Fin 3 → Fin 3 → Int)
+    (phi0 : Fin r0 → Int) (phi1 : Fin r1 → Int) (phi2 : Fin r2 → Int)
+    (u0 : Fin r0 → Int) (u1 : Fin r1 → Int) (u2 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) : IMat (r0 + (r1 + r2)) (r0 + (r1 + r2)) :=
+  fun i j =>
+    if hi0 : i.val < r0 then
+      let ii : Fin r0 := ⟨i.val, hi0⟩
+      if hj0 : j.val < r0 then
+        let jj : Fin r0 := ⟨j.val, hj0⟩
+        if ii = jj then
+          phi0 ii
+          + finSum (fun k : Fin r0 => if k = ii then 0 else ker (B 0 0) (u0 ii) (u0 k))
+          + finSum (fun k : Fin r1 => ker (B 0 1) (u0 ii) (u1 k))
+          + finSum (fun k : Fin r2 => ker (B 0 2) (u0 ii) (u2 k))
+        else -ker (B 0 0) (u0 ii) (u0 jj)
+      else if hj1 : j.val < r0 + r1 then
+        -ker (B 0 1) (u0 ii) (u1 ⟨j.val - r0, by omega⟩)
+      else
+        -ker (B 0 2) (u0 ii) (u2 ⟨j.val - (r0 + r1), by omega⟩)
+    else if hi1 : i.val < r0 + r1 then
+      let ii : Fin r1 := ⟨i.val - r0, by omega⟩
+      if hj0 : j.val < r0 then
+        -ker (B 1 0) (u1 ii) (u0 ⟨j.val, hj0⟩)
+      else if hj1 : j.val < r0 + r1 then
+        let jj : Fin r1 := ⟨j.val - r0, by omega⟩
+        if ii = jj then
+          phi1 ii
+          + finSum (fun k : Fin r0 => ker (B 1 0) (u1 ii) (u0 k))
+          + finSum (fun k : Fin r1 => if k = ii then 0 else ker (B 1 1) (u1 ii) (u1 k))
+          + finSum (fun k : Fin r2 => ker (B 1 2) (u1 ii) (u2 k))
+        else -ker (B 1 1) (u1 ii) (u1 jj)
+      else
+        -ker (B 1 2) (u1 ii) (u2 ⟨j.val - (r0 + r1), by omega⟩)
+    else
+      let ii : Fin r2 := ⟨i.val - (r0 + r1), by omega⟩
+      if hj0 : j.val < r0 then
+        -ker (B 2 0) (u2 ii) (u0 ⟨j.val, hj0⟩)
+      else if hj1 : j.val < r0 + r1 then
+        -ker (B 2 1) (u2 ii) (u1 ⟨j.val - r0, by omega⟩)
+      else
+        let jj : Fin r2 := ⟨j.val - (r0 + r1), by omega⟩
+        if ii = jj then
+          phi2 ii
+          + finSum (fun k : Fin r0 => ker (B 2 0) (u2 ii) (u0 k))
+          + finSum (fun k : Fin r1 => ker (B 2 1) (u2 ii) (u1 k))
+          + finSum (fun k : Fin r2 => if k = ii then 0 else ker (B 2 2) (u2 ii) (u2 k))
+        else -ker (B 2 2) (u2 ii) (u2 jj)
+
+/-- **Gap 2 Theorem A (`C_1 ≅ A_1`)**. -/
+theorem C1_gaudin_eq_A1 (r1 : Nat) (phi u : Fin r1 → Int) (ker : Int → Int → Int → Int) :
+    gaudin1 r1 4 phi u ker = gaudin1 r1 2 phi u (fun c x y => ker (2 * c) x y) := rfl
+
+/-- **Gap 2 Theorem B (`D_2 = A_1 ⊕ A_1` Block-Diagonal + Exact Determinant)**. -/
+theorem D2_gaudin_block_diag (r1 r2 : Nat)
+    (phi0 : Fin r1 → Int) (phi1 : Fin r2 → Int) (u0 : Fin r1 → Int) (u1 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) (hK0 : ∀ x y : Int, ker 0 x y = 0) :
+    gaudin2 r1 r2 2 0 2 phi0 phi1 u0 u1 ker =
+      diagBlock (gaudin1 r1 2 phi0 u0 ker) (gaudin1 r2 2 phi1 u1 ker) := by
+  funext i j
+  by_cases hi : i.val < r1 <;> by_cases hj : j.val < r1
+  · rw [diagBlock_lt_lt _ _ i j hi hj]
+    simp only [gaudin2, gaudin1, hi, hj, ↓reduceDIte]
+    by_cases hij : (⟨i.val, hi⟩ : Fin r1) = ⟨j.val, hj⟩
+    · simp only [hij, ↓reduceIte]
+      have hk0 : finSum (fun k : Fin r2 => ker 0 (u0 ⟨j.val, hj⟩) (u1 k)) = 0 :=
+        finSum_eq_zero_of _ (fun k => hK0 _ _)
+      rw [hk0, Int.add_zero]
+    · simp [hij]
+  · rw [diagBlock_lt_ge _ _ i j hi hj]
+    simp [gaudin2, hi, hj, hK0]
+  · rw [diagBlock_ge_lt _ _ i j hi hj]
+    simp [gaudin2, hi, hj, hK0]
+  · rw [diagBlock_ge_ge _ _ i j hi hj]
+    simp only [gaudin2, gaudin1, hi, hj, ↓reduceDIte]
+    by_cases hij : (⟨i.val - r1, by omega⟩ : Fin r2) = ⟨j.val - r1, by omega⟩
+    · simp only [hij, ↓reduceIte]
+      have hk0 : finSum (fun k : Fin r1 => ker 0 (u1 ⟨j.val - r1, by omega⟩) (u0 k)) = 0 :=
+        finSum_eq_zero_of _ (fun k => hK0 _ _)
+      rw [hk0, Int.add_zero]
+    · simp [hij]
+
+theorem D2_gaudin_det_factorization (r1 r2 : Nat)
+    (phi0 : Fin r1 → Int) (phi1 : Fin r2 → Int) (u0 : Fin r1 → Int) (u1 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) (hK0 : ∀ x y : Int, ker 0 x y = 0) :
+    detLast (gaudin2 r1 r2 2 0 2 phi0 phi1 u0 u1 ker) =
+      detLast (gaudin1 r1 2 phi0 u0 ker) * detLast (gaudin1 r2 2 phi1 u1 ker) := by
+  rw [D2_gaudin_block_diag r1 r2 phi0 phi1 u0 u1 ker hK0]
+  exact det_block_diag_eq _ _
+
+def swap2Idx (a b : Nat) (i : Fin (a + b)) : Fin (b + a) :=
+  if hi : i.val < a then ⟨b + i.val, by omega⟩ else ⟨i.val - a, by omega⟩
+
+theorem swap2Idx_invol (a b : Nat) (i : Fin (a + b)) :
+    swap2Idx b a (swap2Idx a b i) = i := by
+  apply Fin.ext
+  by_cases hi : i.val < a
+  · have hge : ¬ (b + i.val < b) := by omega
+    simp [swap2Idx, hi, hge]
+  · have hlt : i.val - a < b := by omega
+    simp [swap2Idx, hi, hlt]
+    omega
+
+theorem swap2Idx_lt {a b : Nat} (i : Fin (a + b)) (hi : i.val < a) :
+    swap2Idx a b i = ⟨b + i.val, by omega⟩ := by
+  simp [swap2Idx, hi]
+
+theorem swap2Idx_ge {a b : Nat} (i : Fin (a + b)) (hi : ¬ i.val < a) :
+    swap2Idx a b i = ⟨i.val - a, by omega⟩ := by
+  simp [swap2Idx, hi]
+
+/-- **Gap 2 Theorem C (`C_2 ≅ B_2` Arbitrary-`L`, Arbitrary-`(r1, r2)` Gaudin Similarity)**. -/
+theorem C2_gaudin_iso_B2 (r1 r2 : Nat)
+    (phi0 : Fin r1 → Int) (phi1 : Fin r2 → Int) (u0 : Fin r1 → Int) (u1 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) :
+    matMul (permMat (swap2Idx r2 r1)) (matTranspose (permMat (swap2Idx r2 r1))) = matId (r2 + r1) ∧
+    matMul (matMul (permMat (swap2Idx r2 r1)) (gaudin2 r1 r2 2 (-2) 4 phi0 phi1 u0 u1 ker))
+        (matTranspose (permMat (swap2Idx r2 r1))) =
+      gaudin2 r2 r1 4 (-2) 2 phi1 phi0 u1 u0 ker := by
+  constructor
+  · exact permMat_orthogonal (swap2Idx r2 r1) (swap2Idx r1 r2) (swap2Idx_invol r2 r1)
+  · funext i j
+    rw [permMat_conj]
+    by_cases hi : i.val < r2 <;> by_cases hj : j.val < r2
+    · rw [swap2Idx_lt i hi, swap2Idx_lt j hj]
+      have hsi : ¬ (r1 + i.val < r1) := by omega
+      have hsj : ¬ (r1 + j.val < r1) := by omega
+      simp only [gaudin2, hi, hj, hsi, hsj, ↓reduceDIte]
+      have ei : (⟨r1 + i.val - r1, by omega⟩ : Fin r2) = ⟨i.val, hi⟩ :=
+        Fin.ext (by dsimp only; omega)
+      have ej : (⟨r1 + j.val - r1, by omega⟩ : Fin r2) = ⟨j.val, hj⟩ :=
+        Fin.ext (by dsimp only; omega)
+      rw [ei, ej]
+    · rw [swap2Idx_lt i hi, swap2Idx_ge j hj]
+      have hsi : ¬ (r1 + i.val < r1) := by omega
+      have hsj : j.val - r2 < r1 := by omega
+      simp only [gaudin2, hi, hj, hsi, hsj, ↓reduceDIte]
+      have ei : (⟨r1 + i.val - r1, by omega⟩ : Fin r2) = ⟨i.val, hi⟩ :=
+        Fin.ext (by dsimp only; omega)
+      rw [ei]
+    · rw [swap2Idx_ge i hi, swap2Idx_lt j hj]
+      have hsi : i.val - r2 < r1 := by omega
+      have hsj : ¬ (r1 + j.val < r1) := by omega
+      simp only [gaudin2, hi, hj, hsi, hsj, ↓reduceDIte]
+      have ej : (⟨r1 + j.val - r1, by omega⟩ : Fin r2) = ⟨j.val, hj⟩ :=
+        Fin.ext (by dsimp only; omega)
+      rw [ej]
+    · rw [swap2Idx_ge i hi, swap2Idx_ge j hj]
+      have hsi : i.val - r2 < r1 := by omega
+      have hsj : j.val - r2 < r1 := by omega
+      simp only [gaudin2, hi, hj, hsi, hsj, ↓reduceDIte]
+
+def B_D3 : Fin 3 → Fin 3 → Int := fun a b =>
+  if a = b then 2
+  else if (a = 0 ∧ b = 2) ∨ (a = 2 ∧ b = 0) ∨ (a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1) then -1
+  else 0
+
+def B_A3 : Fin 3 → Fin 3 → Int := fun a b =>
+  if a = b then 2
+  else if (a = 0 ∧ b = 1) ∨ (a = 1 ∧ b = 0) ∨ (a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1) then -1
+  else 0
+
+def swap12_3 (r0 r1 r2 : Nat) (i : Fin (r0 + (r1 + r2))) : Fin (r0 + (r2 + r1)) :=
+  if hi0 : i.val < r0 then ⟨i.val, by omega⟩
+  else if hi1 : i.val < r0 + r1 then ⟨r0 + r2 + (i.val - r0), by omega⟩
+  else ⟨r0 + (i.val - (r0 + r1)), by omega⟩
+
+theorem swap12_3_invol (r0 r1 r2 : Nat) (i : Fin (r0 + (r1 + r2))) :
+    swap12_3 r0 r2 r1 (swap12_3 r0 r1 r2 i) = i := by
+  apply Fin.ext
+  by_cases hi0 : i.val < r0
+  · simp [swap12_3, hi0]
+  · by_cases hi1 : i.val < r0 + r1
+    · have h1 : ¬ (r0 + r2 + (i.val - r0) < r0) := by omega
+      have h2 : ¬ (r0 + r2 + (i.val - r0) < r0 + r2) := by omega
+      simp [swap12_3, hi0, hi1, h1, h2]
+      omega
+    · have h1 : ¬ (r0 + (i.val - (r0 + r1)) < r0) := by omega
+      have h2 : r0 + (i.val - (r0 + r1)) < r0 + r2 := by omega
+      simp [swap12_3, hi0, hi1, h1, h2]
+      omega
+
+theorem swap12_3_case0 {r0 r1 r2 : Nat} (i : Fin (r0 + (r1 + r2))) (h0 : i.val < r0) :
+    swap12_3 r0 r1 r2 i = ⟨i.val, by omega⟩ := by simp [swap12_3, h0]
+
+theorem swap12_3_case1 {r0 r1 r2 : Nat} (i : Fin (r0 + (r1 + r2)))
+    (h0 : ¬ i.val < r0) (h1 : i.val < r0 + r1) :
+    swap12_3 r0 r1 r2 i = ⟨r0 + r2 + (i.val - r0), by omega⟩ := by simp [swap12_3, h0, h1]
+
+theorem swap12_3_case2 {r0 r1 r2 : Nat} (i : Fin (r0 + (r1 + r2)))
+    (h0 : ¬ i.val < r0) (h1 : ¬ i.val < r0 + r1) :
+    swap12_3 r0 r1 r2 i = ⟨r0 + (i.val - (r0 + r1)), by omega⟩ := by simp [swap12_3, h0, h1]
+
+theorem B_D3_swap12 :
+    B_D3 0 0 = 2 ∧ B_D3 1 1 = 2 ∧ B_D3 2 2 = 2 ∧
+    B_D3 0 1 = 0 ∧ B_D3 1 0 = 0 ∧ B_D3 0 2 = -1 ∧ B_D3 2 0 = -1 ∧ B_D3 1 2 = -1 ∧ B_D3 2 1 = -1 ∧
+    B_A3 0 0 = 2 ∧ B_A3 1 1 = 2 ∧ B_A3 2 2 = 2 ∧
+    B_A3 0 1 = -1 ∧ B_A3 1 0 = -1 ∧ B_A3 1 2 = -1 ∧ B_A3 2 1 = -1 ∧ B_A3 0 2 = 0 ∧ B_A3 2 0 = 0 := by
+  decide
+
+/-- **Gap 2 Theorem D (`D_3 ≅ A_3` Arbitrary-`L`, Arbitrary-`(r0, r1, r2)` Gaudin Similarity)**. -/
+theorem D3_gaudin_iso_A3 (r0 r1 r2 : Nat)
+    (phi0 : Fin r0 → Int) (phi1 : Fin r1 → Int) (phi2 : Fin r2 → Int)
+    (u0 : Fin r0 → Int) (u1 : Fin r1 → Int) (u2 : Fin r2 → Int)
+    (ker : Int → Int → Int → Int) :
+    matMul (permMat (swap12_3 r0 r2 r1)) (matTranspose (permMat (swap12_3 r0 r2 r1))) = matId (r0 + (r2 + r1)) ∧
+    matMul (matMul (permMat (swap12_3 r0 r2 r1)) (gaudin3 r0 r1 r2 B_D3 phi0 phi1 phi2 u0 u1 u2 ker))
+        (matTranspose (permMat (swap12_3 r0 r2 r1))) =
+      gaudin3 r0 r2 r1 B_A3 phi0 phi2 phi1 u0 u2 u1 ker := by
+  constructor
+  · exact permMat_orthogonal (swap12_3 r0 r2 r1) (swap12_3 r0 r1 r2) (swap12_3_invol r0 r2 r1)
+  · funext i j
+    rw [permMat_conj]
+    obtain ⟨bd00, bd11, bd22, bd01, bd10, bd02, bd20, bd12, bd21,
+            ba00, ba11, ba22, ba01, ba10, ba12, ba21, ba02, ba20⟩ := B_D3_swap12
+    by_cases hi0 : i.val < r0 <;> by_cases hj0 : j.val < r0
+    · rw [swap12_3_case0 i hi0, swap12_3_case0 j hj0]
+      simp only [gaudin3, hi0, hj0, ↓reduceDIte, bd00, bd01, bd02, ba00, ba01, ba02]
+      by_cases hij : (⟨i.val, hi0⟩ : Fin r0) = ⟨j.val, hj0⟩
+      · simp only [hij, ↓reduceIte]; omega
+      · simp [hij]
+    · by_cases hj1 : j.val < r0 + r2
+      · rw [swap12_3_case0 i hi0, swap12_3_case1 j hj0 hj1]
+        have hsj0 : ¬ (r0 + r1 + (j.val - r0) < r0) := by omega
+        have hsj1 : ¬ (r0 + r1 + (j.val - r0) < r0 + r1) := by omega
+        simp only [gaudin3, hi0, hj0, hj1, hsj0, hsj1, ↓reduceDIte, bd02, ba01]
+        have ej : (⟨r0 + r1 + (j.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨j.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ej]
+      · rw [swap12_3_case0 i hi0, swap12_3_case2 j hj0 hj1]
+        have hsj0 : ¬ (r0 + (j.val - (r0 + r2)) < r0) := by omega
+        have hsj1 : r0 + (j.val - (r0 + r2)) < r0 + r1 := by omega
+        simp only [gaudin3, hi0, hj0, hj1, hsj0, hsj1, ↓reduceDIte, bd01, ba02]
+        have ej : (⟨r0 + (j.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨j.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ej]
+    · by_cases hi1 : i.val < r0 + r2
+      · rw [swap12_3_case1 i hi0 hi1, swap12_3_case0 j hj0]
+        have hsi0 : ¬ (r0 + r1 + (i.val - r0) < r0) := by omega
+        have hsi1 : ¬ (r0 + r1 + (i.val - r0) < r0 + r1) := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hsi0, hsi1, ↓reduceDIte, bd20, ba10]
+        have ei : (⟨r0 + r1 + (i.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨i.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei]
+      · rw [swap12_3_case2 i hi0 hi1, swap12_3_case0 j hj0]
+        have hsi0 : ¬ (r0 + (i.val - (r0 + r2)) < r0) := by omega
+        have hsi1 : r0 + (i.val - (r0 + r2)) < r0 + r1 := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hsi0, hsi1, ↓reduceDIte, bd10, ba20]
+        have ei : (⟨r0 + (i.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨i.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei]
+    · by_cases hi1 : i.val < r0 + r2 <;> by_cases hj1 : j.val < r0 + r2
+      · rw [swap12_3_case1 i hi0 hi1, swap12_3_case1 j hj0 hj1]
+        have hsi0 : ¬ (r0 + r1 + (i.val - r0) < r0) := by omega
+        have hsi1 : ¬ (r0 + r1 + (i.val - r0) < r0 + r1) := by omega
+        have hsj0 : ¬ (r0 + r1 + (j.val - r0) < r0) := by omega
+        have hsj1 : ¬ (r0 + r1 + (j.val - r0) < r0 + r1) := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hj1, hsi0, hsi1, hsj0, hsj1, ↓reduceDIte,
+                   bd20, bd21, bd22, ba10, ba11, ba12]
+        have ei : (⟨r0 + r1 + (i.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨i.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        have ej : (⟨r0 + r1 + (j.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨j.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei, ej]
+        by_cases hij : (⟨i.val - r0, by omega⟩ : Fin r2) = ⟨j.val - r0, by omega⟩
+        · simp only [hij, ↓reduceIte]; omega
+        · simp [hij]
+      · rw [swap12_3_case1 i hi0 hi1, swap12_3_case2 j hj0 hj1]
+        have hsi0 : ¬ (r0 + r1 + (i.val - r0) < r0) := by omega
+        have hsi1 : ¬ (r0 + r1 + (i.val - r0) < r0 + r1) := by omega
+        have hsj0 : ¬ (r0 + (j.val - (r0 + r2)) < r0) := by omega
+        have hsj1 : r0 + (j.val - (r0 + r2)) < r0 + r1 := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hj1, hsi0, hsi1, hsj0, hsj1, ↓reduceDIte, bd21, ba12]
+        have ei : (⟨r0 + r1 + (i.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨i.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        have ej : (⟨r0 + (j.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨j.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei, ej]
+      · rw [swap12_3_case2 i hi0 hi1, swap12_3_case1 j hj0 hj1]
+        have hsi0 : ¬ (r0 + (i.val - (r0 + r2)) < r0) := by omega
+        have hsi1 : r0 + (i.val - (r0 + r2)) < r0 + r1 := by omega
+        have hsj0 : ¬ (r0 + r1 + (j.val - r0) < r0) := by omega
+        have hsj1 : ¬ (r0 + r1 + (j.val - r0) < r0 + r1) := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hj1, hsi0, hsi1, hsj0, hsj1, ↓reduceDIte, bd12, ba21]
+        have ei : (⟨r0 + (i.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨i.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        have ej : (⟨r0 + r1 + (j.val - r0) - (r0 + r1), by omega⟩ : Fin r2) =
+            ⟨j.val - r0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei, ej]
+      · rw [swap12_3_case2 i hi0 hi1, swap12_3_case2 j hj0 hj1]
+        have hsi0 : ¬ (r0 + (i.val - (r0 + r2)) < r0) := by omega
+        have hsi1 : r0 + (i.val - (r0 + r2)) < r0 + r1 := by omega
+        have hsj0 : ¬ (r0 + (j.val - (r0 + r2)) < r0) := by omega
+        have hsj1 : r0 + (j.val - (r0 + r2)) < r0 + r1 := by omega
+        simp only [gaudin3, hi0, hi1, hj0, hj1, hsi0, hsi1, hsj0, hsj1, ↓reduceDIte,
+                   bd10, bd11, bd12, ba20, ba21, ba22]
+        have ei : (⟨r0 + (i.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨i.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        have ej : (⟨r0 + (j.val - (r0 + r2)) - r0, by omega⟩ : Fin r1) =
+            ⟨j.val - (r0 + r2), by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [ei, ej]
+        by_cases hij : (⟨i.val - (r0 + r2), by omega⟩ : Fin r1) = ⟨j.val - (r0 + r2), by omega⟩
+        · simp only [hij, ↓reduceIte]; omega
+        · simp [hij]
+
+
+/-! ### Part VII-B: Arbitrary-`L` Two-Root & Rank-2 `C_2` Shifted-`α` Cancellations -/
+
+theorem rank1_two_root_coincident_pole_cancel (c t1 t2 : Int) :
+    ((t1 - t2 + c) * (t2 + t1 + c) - (t2 - t1 + c) * (t1 + t2 + c)) * (t1 + t2)
+    = (2 * (t1 + t2 + c) * (t1 - t2)) * (t2 + t1) := by
+  have h1 : t2 + t1 + c = t1 + t2 + c := by omega
+  have h2 : t2 + t1 = t1 + t2 := by omega
+  rw [h1, h2, ← Int.sub_mul]
+  have hdiff : (t1 - t2 + c) - (t2 - t1 + c) = 2 * (t1 - t2) := by omega
+  rw [hdiff]
+  have e : 2 * (t1 - t2) * (t1 + t2 + c) * (t1 + t2) = 2 * (t1 + t2 + c) * (t1 - t2) * (t1 + t2) := by
+    rw [Int.mul_assoc 2, Int.mul_comm (t1 - t2) (t1 + t2 + c), ← Int.mul_assoc 2]
+  exact e
+
+theorem rank1_two_root_reflection_cancel (c t1 t2 : Int) :
+    (t1 - t2 + c) * (t2 - t1 + c) - c * c = (t1 - t2) * (t2 - t1) := by
+  have h1 : (t1 - t2 + c) * (t2 - t1 + c) = (t1 - t2) * (t2 - t1) + (t1 - t2) * c + c * (t2 - t1) + c * c := by
+    rw [Int.add_mul, Int.mul_add, Int.mul_add]
+    omega
+  have h2 : (t1 - t2) * c + c * (t2 - t1) = 0 := by
+    rw [Int.mul_comm (t1 - t2) c, ← Int.mul_add]
+    have z : (t1 - t2) + (t2 - t1) = 0 := by omega
+    rw [z, Int.mul_zero]
+  omega
+
+theorem hc_pole_two_root_cancellation_int (kap t1 t2 z : Int) :
+    ((kap - 2 - t1) - (kap - 1 - z) + 1) * ((kap - 2 - t2) - (kap - 1 - z) + 1) *
+        (t1 - z + 1) * (t2 - z + 1)
+    = ((kap - 2 - t1) - (kap - 1 - z)) * ((kap - 2 - t2) - (kap - 1 - z)) *
+        (t1 - z) * (t2 - z) := by
+  have e1 := Q.hc_pole_rational_cancellation_int kap t1 z
+  have e2 := Q.hc_pole_rational_cancellation_int kap t2 z
+  have lhs_eq :
+      ((kap - 2 - t1) - (kap - 1 - z) + 1) * ((kap - 2 - t2) - (kap - 1 - z) + 1) *
+          (t1 - z + 1) * (t2 - z + 1)
+      = (((kap - 2 - t1) - (kap - 1 - z) + 1) * (t1 - z + 1)) *
+        (((kap - 2 - t2) - (kap - 1 - z) + 1) * (t2 - z + 1)) := by
+    rw [Int.mul_assoc _ _ (t1 - z + 1), Int.mul_comm ((kap - 2 - t2) - (kap - 1 - z) + 1) (t1 - z + 1),
+        ← Int.mul_assoc, Int.mul_assoc _ ((kap - 2 - t2) - (kap - 1 - z) + 1) (t2 - z + 1)]
+  have rhs_eq :
+      ((kap - 2 - t1) - (kap - 1 - z)) * ((kap - 2 - t2) - (kap - 1 - z)) *
+          (t1 - z) * (t2 - z)
+      = (((kap - 2 - t1) - (kap - 1 - z)) * (t1 - z)) *
+        (((kap - 2 - t2) - (kap - 1 - z)) * (t2 - z)) := by
+    rw [Int.mul_assoc _ _ (t1 - z), Int.mul_comm ((kap - 2 - t2) - (kap - 1 - z)) (t1 - z),
+        ← Int.mul_assoc, Int.mul_assoc _ ((kap - 2 - t2) - (kap - 1 - z)) (t2 - z)]
+  rw [lhs_eq, rhs_eq, e1, e2]
+
+theorem hc_pole_two_root_cancellation_halfint (K T1 T2 Z : Int) :
+    ((K - 4 - T1) - (K - 2 - Z) + 2) * ((K - 4 - T2) - (K - 2 - Z) + 2) *
+        (T1 - Z + 2) * (T2 - Z + 2)
+    = ((K - 4 - T1) - (K - 2 - Z)) * ((K - 4 - T2) - (K - 2 - Z)) *
+        (T1 - Z) * (T2 - Z) := by
+  have e1 := Q.hc_pole_rational_cancellation_halfint K T1 Z
+  have e2 := Q.hc_pole_rational_cancellation_halfint K T2 Z
+  have lhs_eq :
+      ((K - 4 - T1) - (K - 2 - Z) + 2) * ((K - 4 - T2) - (K - 2 - Z) + 2) *
+          (T1 - Z + 2) * (T2 - Z + 2)
+      = (((K - 4 - T1) - (K - 2 - Z) + 2) * (T1 - Z + 2)) *
+        (((K - 4 - T2) - (K - 2 - Z) + 2) * (T2 - Z + 2)) := by
+    rw [Int.mul_assoc _ _ (T1 - Z + 2), Int.mul_comm ((K - 4 - T2) - (K - 2 - Z) + 2) (T1 - Z + 2),
+        ← Int.mul_assoc, Int.mul_assoc _ ((K - 4 - T2) - (K - 2 - Z) + 2) (T2 - Z + 2)]
+  have rhs_eq :
+      ((K - 4 - T1) - (K - 2 - Z)) * ((K - 4 - T2) - (K - 2 - Z)) *
+          (T1 - Z) * (T2 - Z)
+      = (((K - 4 - T1) - (K - 2 - Z)) * (T1 - Z)) *
+        (((K - 4 - T2) - (K - 2 - Z)) * (T2 - Z)) := by
+    rw [Int.mul_assoc _ _ (T1 - Z), Int.mul_comm ((K - 4 - T2) - (K - 2 - Z)) (T1 - Z),
+        ← Int.mul_assoc, Int.mul_assoc _ ((K - 4 - T2) - (K - 2 - Z)) (T2 - Z)]
+  rw [lhs_eq, rhs_eq, e1, e2]
+
+theorem rank2_C2_r21_shifted_alpha_cancel (t1 t2 w z : Int) :
+    (((1 - t1) - (2 - z) + 1) * ((1 - t2) - (2 - z) + 1) * (t1 - z + 1) * (t2 - z + 1)
+     = ((1 - t1) - (2 - z)) * ((1 - t2) - (2 - z)) * (t1 - z) * (t2 - z)) ∧
+    (((1 - t1) - (2 - w) + 1) * ((1 - t2) - (2 - w) + 1) * (t1 - w + 1) * (t2 - w + 1)
+     = ((1 - t1) - (2 - w)) * ((1 - t2) - (2 - w)) * (t1 - w) * (t2 - w)) := by
+  constructor
+  · exact hc_pole_two_root_cancellation_int 3 t1 t2 z
+  · exact hc_pole_two_root_cancellation_int 3 t1 t2 w
+
+
+/-! ### Part VII-C: Universal Noncommutative Sklyanin Double-Row Dressing & `Ñ = 3` Singular Block -/
+
+theorem sklyanin_double_row_re {S R : Type} (A : AssocAlg S R)
+    (R_minus R_plus L1 L2 Lt1 Lt2 K01 K02 : R)
+    (hRTT : A.mul R_minus (A.mul L1 L2) = A.mul (A.mul L2 L1) R_minus)
+    (hRTT_tilde : A.mul R_minus (A.mul Lt1 Lt2) = A.mul (A.mul Lt2 Lt1) R_minus)
+    (hCross12 : A.mul L1 (A.mul R_plus Lt2) = A.mul Lt2 (A.mul R_plus L1))
+    (hCross21 : A.mul Lt1 (A.mul R_plus L2) = A.mul L2 (A.mul R_plus Lt1))
+    (hDisj1 : A.mul K01 Lt2 = A.mul Lt2 K01)
+    (hDisj2 : A.mul L1 K02 = A.mul K02 L1)
+    (hDisj3 : A.mul Lt1 K02 = A.mul K02 Lt1)
+    (hDisj4 : A.mul K01 L2 = A.mul L2 K01)
+    (hBareRE : A.mul (A.mul (A.mul R_minus K01) R_plus) K02 =
+        A.mul (A.mul (A.mul K02 R_plus) K01) R_minus) :
+    A.mul (A.mul (A.mul R_minus (A.mul (A.mul Lt1 K01) L1)) R_plus) (A.mul (A.mul Lt2 K02) L2) =
+    A.mul (A.mul (A.mul (A.mul (A.mul Lt2 K02) L2) R_plus) (A.mul (A.mul Lt1 K01) L1)) R_minus := by
+  have hA1 : ∀ x y z : R, A.mul (A.mul x y) z = A.mul x (A.mul y z) := A.mul_assoc
+  calc A.mul (A.mul (A.mul R_minus (A.mul (A.mul Lt1 K01) L1)) R_plus) (A.mul (A.mul Lt2 K02) L2)
+      = A.mul (A.mul (A.mul (A.mul (A.mul R_minus Lt1) K01) (A.mul L1 (A.mul R_plus Lt2))) K02) L2 := by
+        simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul (A.mul R_minus Lt1) (A.mul K01 Lt2)) R_plus) (A.mul L1 K02)) L2 := by
+        rw [hCross12]; simp only [hA1]
+    _ = A.mul (A.mul (A.mul R_minus (A.mul Lt1 Lt2)) (A.mul (A.mul K01 R_plus) K02)) (A.mul L1 L2) := by
+        rw [hDisj1, hDisj2]; simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 Lt1) R_minus) (A.mul (A.mul K01 R_plus) K02)) (A.mul L1 L2) := by
+        rw [hRTT_tilde]
+    _ = A.mul (A.mul (A.mul Lt2 Lt1) (A.mul (A.mul (A.mul R_minus K01) R_plus) K02)) (A.mul L1 L2) := by
+        simp only [hA1]
+    _ = A.mul (A.mul (A.mul Lt2 Lt1) (A.mul (A.mul (A.mul K02 R_plus) K01) R_minus)) (A.mul L1 L2) := by
+        rw [hBareRE]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 (A.mul Lt1 K02)) R_plus) K01) (A.mul R_minus (A.mul L1 L2)) := by
+        simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 K02) Lt1) R_plus) (A.mul K01 (A.mul (A.mul L2 L1) R_minus)) := by
+        rw [hDisj3, hRTT]; simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 K02) (A.mul Lt1 (A.mul R_plus (A.mul K01 L2)))) L1) R_minus := by
+        simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 K02) (A.mul (A.mul Lt1 (A.mul R_plus L2)) K01)) L1) R_minus := by
+        rw [hDisj4]; simp only [hA1]
+    _ = A.mul (A.mul (A.mul (A.mul Lt2 K02) (A.mul (A.mul L2 (A.mul R_plus Lt1)) K01)) L1) R_minus := by
+        rw [hCross21]
+    _ = A.mul (A.mul (A.mul (A.mul (A.mul Lt2 K02) L2) R_plus) (A.mul (A.mul Lt1 K01) L1)) R_minus := by
+        simp only [hA1]
+
+theorem sklyanin_double_row_re_singular_identity {S R : Type} (A : AssocAlg S R)
+    (R_minus R_plus L1 L2 Lt1 Lt2 : R)
+    (hRTT : A.mul R_minus (A.mul L1 L2) = A.mul (A.mul L2 L1) R_minus)
+    (hRTT_tilde : A.mul R_minus (A.mul Lt1 Lt2) = A.mul (A.mul Lt2 Lt1) R_minus)
+    (hCross12 : A.mul L1 (A.mul R_plus Lt2) = A.mul Lt2 (A.mul R_plus L1))
+    (hCross21 : A.mul Lt1 (A.mul R_plus L2) = A.mul L2 (A.mul R_plus Lt1))
+    (hBareComm : A.mul R_minus R_plus = A.mul R_plus R_minus) :
+    A.mul (A.mul (A.mul R_minus (A.mul Lt1 L1)) R_plus) (A.mul Lt2 L2) =
+    A.mul (A.mul (A.mul (A.mul Lt2 L2) R_plus) (A.mul Lt1 L1)) R_minus := by
+  have h1 : A.mul (A.mul Lt1 A.one) L1 = A.mul Lt1 L1 := by rw [A.mul_one]
+  have h2 : A.mul (A.mul Lt2 A.one) L2 = A.mul Lt2 L2 := by rw [A.mul_one]
+  have hMain := sklyanin_double_row_re A R_minus R_plus L1 L2 Lt1 Lt2 A.one A.one
+    hRTT hRTT_tilde hCross12 hCross21
+    (by rw [A.one_mul, A.mul_one])
+    (by rw [A.mul_one, A.one_mul])
+    (by rw [A.mul_one, A.one_mul])
+    (by rw [A.one_mul, A.mul_one])
+    (by rw [A.mul_one, A.mul_one, A.mul_one, A.one_mul, hBareComm])
+  rw [h1, h2] at hMain
+  exact hMain
+
+/-! #### Explicit `Ñ = 3` (`so_3`) Singular-Block Polynomial Reflection Equation for ALL `(U, V, b)` -/
+
+abbrev M9 := Fin 3 → Fin 3 → Fin 3 → Fin 3 → Int
+
+def opI9 (a1 a2 b1 b2 : Fin 3) : Int := if a1 = b1 ∧ a2 = b2 then 1 else 0
+def opP9 (a1 a2 b1 b2 : Fin 3) : Int := if a1 = b2 ∧ a2 = b1 then 1 else 0
+def opQ9 (a1 a2 b1 b2 : Fin 3) : Int := if a1.val + a2.val = 2 ∧ b1.val + b2.val = 2 then 1 else 0
+
+def n1Entry (a b : Fin 3) : Int :=
+  if a.val = 1 ∧ b.val = 0 then 1
+  else if a.val = 2 ∧ b.val = 1 then -1
+  else 0
+
+def n2Entry (a b : Fin 3) : Int :=
+  if a.val = 2 ∧ b.val = 0 then -1 else 0
+
+def opA1_9 (a1 a2 b1 b2 : Fin 3) : Int := if a2 = b2 then n1Entry a1 b1 else 0
+def opA2_9 (a1 a2 b1 b2 : Fin 3) : Int := if a1 = b1 then n1Entry a2 b2 else 0
+def opB1_9 (a1 a2 b1 b2 : Fin 3) : Int := if a2 = b2 then n2Entry a1 b1 else 0
+def opB2_9 (a1 a2 b1 b2 : Fin 3) : Int := if a1 = b1 then n2Entry a2 b2 else 0
+
+def mul9 (X Y : M9) (a1 a2 b1 b2 : Fin 3) : Int :=
+  finSum (fun c1 : Fin 3 => finSum (fun c2 : Fin 3 => X a1 a2 c1 c2 * Y c1 c2 b1 b2))
+
+def comm4_9 (A B C D : M9) : M9 :=
+  fun a1 a2 b1 b2 => mul9 (mul9 (mul9 A B) C) D a1 a2 b1 b2 - mul9 (mul9 (mul9 D C) B) A a1 a2 b1 b2
+
+def C9_1 : M9 := fun a1 a2 b1 b2 => mul9 opP9 opA2_9 a1 a2 b1 b2 - mul9 opA2_9 opP9 a1 a2 b1 b2
+def C9_2 : M9 := fun a1 a2 b1 b2 => mul9 opP9 opB2_9 a1 a2 b1 b2 - mul9 opB2_9 opP9 a1 a2 b1 b2
+def C9_3 : M9 := fun a1 a2 b1 b2 => mul9 opQ9 opA2_9 a1 a2 b1 b2 - mul9 opA2_9 opQ9 a1 a2 b1 b2
+def C9_4 : M9 := fun a1 a2 b1 b2 => mul9 opQ9 opB2_9 a1 a2 b1 b2 - mul9 opB2_9 opQ9 a1 a2 b1 b2
+def C9_5 : M9 := fun a1 a2 b1 b2 =>
+  mul9 (mul9 opA1_9 opQ9) opB2_9 a1 a2 b1 b2 - mul9 (mul9 opB2_9 opQ9) opA1_9 a1 a2 b1 b2
+
+theorem mul9_assoc (A B C : M9) : mul9 (mul9 A B) C = mul9 A (mul9 B C) := by
+  funext a1 a2 b1 b2
+  simp only [mul9]
+  have step1 : finSum (fun c1 => finSum (fun c2 =>
+      finSum (fun d1 => finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2)) * C c1 c2 b1 b2))
+      = finSum (fun c1 => finSum (fun c2 =>
+        finSum (fun d1 => finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))) := by
+    congr 1; funext c1; congr 1; funext c2
+    rw [finSum_mul_right]; congr 1; funext d1; exact finSum_mul_right _ _
+  have step2 : finSum (fun c1 => finSum (fun c2 =>
+      finSum (fun d1 => finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2))))
+      = finSum (fun d1 => finSum (fun d2 =>
+        finSum (fun c1 => finSum (fun c2 => A a1 a2 d1 d2 * (B d1 d2 c1 c2 * C c1 c2 b1 b2))))) := by
+    have h1 : ∀ d1 : Fin 3, finSum (fun c1 => finSum (fun c2 =>
+        finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))
+        = finSum (fun d2 => finSum (fun c1 => finSum (fun c2 =>
+          A a1 a2 d1 d2 * (B d1 d2 c1 c2 * C c1 c2 b1 b2)))) := by
+      intro d1
+      have ha : finSum (fun c1 => finSum (fun c2 =>
+          finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))
+          = finSum (fun c1 => finSum (fun d2 => finSum (fun c2 =>
+            A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2))) := by
+        congr 1; funext c1; exact finSum_comm _
+      rw [ha, finSum_comm]
+      congr 1; funext d2; congr 1; funext c1; congr 1; funext c2
+      exact Int.mul_assoc _ _ _
+    have swap_c2_d1 : ∀ c1 : Fin 3,
+        finSum (fun c2 => finSum (fun d1 => finSum (fun d2 =>
+          A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))
+        = finSum (fun d1 => finSum (fun c2 => finSum (fun d2 =>
+          A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2))) := fun c1 => finSum_comm _
+    calc finSum (fun c1 => finSum (fun c2 => finSum (fun d1 =>
+          finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2))))
+        = finSum (fun c1 => finSum (fun d1 => finSum (fun c2 =>
+            finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))) := by
+          congr 1; funext c1; exact swap_c2_d1 c1
+      _ = finSum (fun d1 => finSum (fun c1 => finSum (fun c2 =>
+            finSum (fun d2 => A a1 a2 d1 d2 * B d1 d2 c1 c2 * C c1 c2 b1 b2)))) := finSum_comm _
+      _ = finSum (fun d1 => finSum (fun d2 => finSum (fun c1 => finSum (fun c2 =>
+            A a1 a2 d1 d2 * (B d1 d2 c1 c2 * C c1 c2 b1 b2))))) := by
+          congr 1; funext d1; exact h1 d1
+  have step3 : finSum (fun d1 => finSum (fun d2 =>
+      finSum (fun c1 => finSum (fun c2 => A a1 a2 d1 d2 * (B d1 d2 c1 c2 * C c1 c2 b1 b2)))))
+      = finSum (fun d1 => finSum (fun d2 =>
+        A a1 a2 d1 d2 * finSum (fun c1 => finSum (fun c2 => B d1 d2 c1 c2 * C c1 c2 b1 b2)))) := by
+    congr 1; funext d1; congr 1; funext d2
+    rw [finSum_mul_left]; congr 1; funext c1; rw [finSum_mul_left]
+  rw [step1, step2, step3]
+
+theorem mul9_I_l (A : M9) : mul9 opI9 A = A := by
+  funext a1 a2 b1 b2
+  simp only [mul9, opI9]
+  have h1 : ∀ c1 : Fin 3, finSum (fun c2 => (if a1 = c1 ∧ a2 = c2 then (1 : Int) else 0) * A c1 c2 b1 b2)
+      = (if a1 = c1 then (1 : Int) else 0) * A c1 a2 b1 b2 := by
+    intro c1
+    by_cases hc : a1 = c1
+    · simp only [hc, true_and, ↓reduceIte, Int.one_mul]
+      exact finSum_delta_left a2 (fun c2 => A c1 c2 b1 b2)
+    · simp only [hc, false_and, ↓reduceIte, Int.zero_mul, finSum_zero]
+  simp only [h1]
+  exact finSum_delta_left a1 (fun c1 => A c1 a2 b1 b2)
+
+theorem mul9_I_r (A : M9) : mul9 A opI9 = A := by
+  funext a1 a2 b1 b2
+  simp only [mul9, opI9]
+  have h1 : ∀ c1 : Fin 3, finSum (fun c2 => A a1 a2 c1 c2 * (if c1 = b1 ∧ c2 = b2 then (1 : Int) else 0))
+      = A a1 a2 c1 b2 * (if c1 = b1 then (1 : Int) else 0) := by
+    intro c1
+    by_cases hc : c1 = b1
+    · subst hc
+      simp only [true_and, ↓reduceIte, Int.mul_one]
+      exact finSum_delta_right b2 (fun c2 => A a1 a2 c1 c2)
+    · simp only [hc, false_and, ↓reduceIte, Int.mul_zero, finSum_zero]
+  simp only [h1]
+  exact finSum_delta_right b1 (fun c1 => A a1 a2 c1 b2)
+
+theorem mul9_zero_l (A : M9) : mul9 (fun _ _ _ _ => 0) A = (fun _ _ _ _ => 0) := by
+  funext a1 a2 b1 b2; simp [mul9, finSum_zero]
+
+theorem mul9_zero_r (A : M9) : mul9 A (fun _ _ _ _ => 0) = (fun _ _ _ _ => 0) := by
+  funext a1 a2 b1 b2; simp [mul9, finSum_zero]
+
+theorem mul9_neg_l (A B : M9) :
+    mul9 (fun x1 x2 y1 y2 => -A x1 x2 y1 y2) B = (fun x1 x2 y1 y2 => -mul9 A B x1 x2 y1 y2) := by
+  funext a1 a2 b1 b2; simp only [mul9, Int.neg_mul, finSum_neg]
+
+theorem mul9_neg_r (A B : M9) :
+    mul9 A (fun x1 x2 y1 y2 => -B x1 x2 y1 y2) = (fun x1 x2 y1 y2 => -mul9 A B x1 x2 y1 y2) := by
+  funext a1 a2 b1 b2; simp only [mul9, Int.mul_neg, finSum_neg]
+
+theorem mul9_scale_l_fn (c : Int) (A B : M9) :
+    mul9 (fun x1 x2 y1 y2 => c * A x1 x2 y1 y2) B = (fun x1 x2 y1 y2 => c * mul9 A B x1 x2 y1 y2) := by
+  funext a1 a2 b1 b2
+  simp only [mul9, Int.mul_assoc]
+  rw [finSum_mul_left]; congr 1; funext c1; rw [finSum_mul_left]
+
+theorem mul9_scale_r_fn (c : Int) (A B : M9) :
+    mul9 A (fun x1 x2 y1 y2 => c * B x1 x2 y1 y2) = (fun x1 x2 y1 y2 => c * mul9 A B x1 x2 y1 y2) := by
+  funext a1 a2 b1 b2
+  simp only [mul9, Int.mul_left_comm _ c]
+  rw [finSum_mul_left]; congr 1; funext c1; rw [finSum_mul_left]
+
+theorem mul9_P_P : mul9 opP9 opP9 = opI9 := by funext a b c d; revert a b c d; decide
+theorem mul9_P_Q : mul9 opP9 opQ9 = opQ9 := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_P : mul9 opQ9 opP9 = opQ9 := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_Q : mul9 opQ9 opQ9 = (fun a b c d => 3 * opQ9 a b c d) := by funext a b c d; revert a b c d; decide
+theorem mul9_P_A1 : mul9 opP9 opA1_9 = mul9 opA2_9 opP9 := by funext a b c d; revert a b c d; decide
+theorem mul9_P_A2 : mul9 opP9 opA2_9 = mul9 opA1_9 opP9 := by funext a b c d; revert a b c d; decide
+theorem mul9_P_B1 : mul9 opP9 opB1_9 = mul9 opB2_9 opP9 := by funext a b c d; revert a b c d; decide
+theorem mul9_P_B2 : mul9 opP9 opB2_9 = mul9 opB1_9 opP9 := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_A2 : mul9 opA1_9 opA2_9 = mul9 opA2_9 opA1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_B2 : mul9 opA1_9 opB2_9 = mul9 opB2_9 opA1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_A2 : mul9 opB1_9 opA2_9 = mul9 opA2_9 opB1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_B2 : mul9 opB1_9 opB2_9 = mul9 opB2_9 opB1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_A1 : mul9 opQ9 opA1_9 = (fun a b c d => -mul9 opQ9 opA2_9 a b c d) := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_Q : mul9 opA1_9 opQ9 = (fun a b c d => -mul9 opA2_9 opQ9 a b c d) := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_B1 : mul9 opQ9 opB1_9 = mul9 opQ9 opB2_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_Q : mul9 opB1_9 opQ9 = mul9 opB2_9 opQ9 := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_sq : mul9 opA1_9 opA1_9 = opB1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_A2_sq : mul9 opA2_9 opA2_9 = opB2_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_B1 : mul9 opA1_9 opB1_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_A1 : mul9 opB1_9 opA1_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_sq : mul9 opB1_9 opB1_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_A2_B2 : mul9 opA2_9 opB2_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_B2_A2 : mul9 opB2_9 opA2_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_B2_sq : mul9 opB2_9 opB2_9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_A1_Q : mul9 (mul9 opQ9 opA1_9) opQ9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_Q_B1_Q : mul9 (mul9 opQ9 opB1_9) opQ9 = (fun _ _ _ _ => 0) := by funext a b c d; revert a b c d; decide
+theorem mul9_A1_Q_A2 : mul9 (mul9 opA1_9 opQ9) opA2_9 = mul9 (mul9 opA2_9 opQ9) opA1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_B1_Q_B2 : mul9 (mul9 opB1_9 opQ9) opB2_9 = mul9 (mul9 opB2_9 opQ9) opB1_9 := by funext a b c d; revert a b c d; decide
+theorem mul9_C5_eq :
+    (fun a b c d => mul9 (mul9 opA1_9 opQ9) opB2_9 a b c d - mul9 (mul9 opB2_9 opQ9) opA1_9 a b c d) =
+    (fun a b c d => mul9 (mul9 opB1_9 opQ9) opA2_9 a b c d - mul9 (mul9 opA2_9 opQ9) opB1_9 a b c d) := by
+  funext a b c d; revert a b c d; decide
+
+def lin3_M9 (w : Fin 3 → Int) (B : Fin 3 → M9) : M9 :=
+  fun a1 a2 b1 b2 => finSum (fun i : Fin 3 => w i * B i a1 a2 b1 b2)
+
+def bR9 (i : Fin 3) : M9 := if i.val = 0 then opI9 else if i.val = 1 then opP9 else opQ9
+def bK1_9 (i : Fin 3) : M9 := if i.val = 0 then opI9 else if i.val = 1 then opA1_9 else opB1_9
+def bK2_9 (i : Fin 3) : M9 := if i.val = 0 then opI9 else if i.val = 1 then opA2_9 else opB2_9
+
+theorem mul9_bK1_bK2 (j l : Fin 3) : mul9 (bK1_9 j) (bK2_9 l) = mul9 (bK2_9 l) (bK1_9 j) := by
+  match j, l with
+  | ⟨0, _⟩, _ => simp [bK1_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨1, _⟩ => exact mul9_A1_A2
+  | ⟨1, _⟩, ⟨2, _⟩ => exact mul9_A1_B2
+  | ⟨2, _⟩, ⟨1, _⟩ => exact mul9_B1_A2
+  | ⟨2, _⟩, ⟨2, _⟩ => exact mul9_B1_B2
+
+theorem mul9_bK2_comm (j l : Fin 3) : mul9 (bK2_9 j) (bK2_9 l) = mul9 (bK2_9 l) (bK2_9 j) := by
+  match j, l with
+  | ⟨0, _⟩, _ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨1, _⟩ => rfl
+  | ⟨1, _⟩, ⟨2, _⟩ => simp [bK2_9, mul9_A2_B2, mul9_B2_A2]
+  | ⟨2, _⟩, ⟨1, _⟩ => simp [bK2_9, mul9_A2_B2, mul9_B2_A2]
+  | ⟨2, _⟩, ⟨2, _⟩ => rfl
+
+theorem mul9_P_bK1 (j : Fin 3) : mul9 opP9 (bK1_9 j) = mul9 (bK2_9 j) opP9 := by
+  match j with
+  | ⟨0, _⟩ => simp [bK1_9, bK2_9, mul9_I_r, mul9_I_l]
+  | ⟨1, _⟩ => exact mul9_P_A1
+  | ⟨2, _⟩ => exact mul9_P_B1
+
+theorem mul9_P_bK2 (j : Fin 3) : mul9 opP9 (bK2_9 j) = mul9 (bK1_9 j) opP9 := by
+  match j with
+  | ⟨0, _⟩ => simp [bK1_9, bK2_9, mul9_I_r, mul9_I_l]
+  | ⟨1, _⟩ => exact mul9_P_A2
+  | ⟨2, _⟩ => exact mul9_P_B2
+
+def comm4Spec (X B Y D : M9) (c1 c2 c3 c4 c5 : Int) (a1 a2 b1 b2 : Fin 3) : Prop :=
+  comm4_9 X B Y D a1 a2 b1 b2 =
+    c1 * C9_1 a1 a2 b1 b2 + c2 * C9_2 a1 a2 b1 b2 +
+    c3 * C9_3 a1 a2 b1 b2 + c4 * C9_4 a1 a2 b1 b2 + c5 * C9_5 a1 a2 b1 b2
+
+theorem comm4_I_I (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    comm4Spec opI9 (bK1_9 j) opI9 (bK2_9 l) 0 0 0 0 0 a1 a2 b1 b2 := by
+  simp only [comm4Spec, comm4_9, Int.zero_mul, Int.add_zero]
+  rw [mul9_I_l, mul9_I_r, mul9_I_r, mul9_I_r, mul9_bK1_bK2]
+  omega
+
+theorem comm4_P_P (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    comm4Spec opP9 (bK1_9 j) opP9 (bK2_9 l) 0 0 0 0 0 a1 a2 b1 b2 := by
+  simp only [comm4Spec, comm4_9, Int.zero_mul, Int.add_zero]
+  have h1 : mul9 (mul9 (mul9 opP9 (bK1_9 j)) opP9) (bK2_9 l) = mul9 (bK2_9 j) (bK2_9 l) := by
+    rw [mul9_P_bK1, mul9_assoc (bK2_9 j) opP9 opP9, mul9_P_P, mul9_I_r]
+  have h2 : mul9 (mul9 (mul9 (bK2_9 l) opP9) (bK1_9 j)) opP9 = mul9 (bK2_9 l) (bK2_9 j) := by
+    rw [mul9_assoc (bK2_9 l) opP9 (bK1_9 j), mul9_P_bK1, ← mul9_assoc, mul9_assoc (mul9 (bK2_9 l) (bK2_9 j)),
+        mul9_P_P, mul9_I_r]
+  rw [h1, h2, mul9_bK2_comm]
+  omega
+
+theorem comm4_I_P (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c1 : Int := if (j.val = 0 ∧ l.val = 1) ∨ (j.val = 1 ∧ l.val = 0) then 1 else 0
+    let c2 : Int := if (j.val = 0 ∧ l.val = 2) ∨ (j.val = 1 ∧ l.val = 1) ∨ (j.val = 2 ∧ l.val = 0) then 1 else 0
+    comm4Spec opI9 (bK1_9 j) opP9 (bK2_9 l) c1 c2 0 0 0 a1 a2 b1 b2 := by
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [comm4Spec, comm4_9, C9_1, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_1, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [← mul9_P_A2, mul9_P_A1]
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [comm4Spec, comm4_9, C9_2, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_2, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    have hL : mul9 (mul9 opA1_9 opP9) opA2_9 = mul9 opP9 opB2_9 := by
+      rw [mul9_assoc, mul9_P_A2, ← mul9_assoc, mul9_A1_sq, ← mul9_P_B2]
+    have hR : mul9 (mul9 opA2_9 opP9) opA1_9 = mul9 opB2_9 opP9 := by
+      rw [mul9_assoc, mul9_P_A1, ← mul9_assoc, mul9_A2_sq]
+    rw [hL, hR]
+  | ⟨2, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_2, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [← mul9_P_B2, mul9_P_B1]
+  | ⟨1, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_assoc opA1_9 opP9 opB2_9, mul9_P_B2, ← mul9_assoc, mul9_A1_B1, mul9_zero_l]
+    rw [mul9_assoc opB2_9 opP9 opA1_9, mul9_P_A1, ← mul9_assoc, mul9_B2_A2, mul9_zero_l]; simp
+  | ⟨2, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_assoc opB1_9 opP9 opA2_9, mul9_P_A2, ← mul9_assoc, mul9_B1_A1, mul9_zero_l]
+    rw [mul9_assoc opA2_9 opP9 opB1_9, mul9_P_B1, ← mul9_assoc, mul9_A2_B2, mul9_zero_l]; simp
+  | ⟨2, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_assoc opB1_9 opP9 opB2_9, mul9_P_B2, ← mul9_assoc, mul9_B1_sq, mul9_zero_l]
+    rw [mul9_assoc opB2_9 opP9 opB1_9, mul9_P_B1, ← mul9_assoc, mul9_B2_sq, mul9_zero_l]; simp
+
+theorem mul9_PI_12 :
+    (fun a b c d => mul9 (mul9 opP9 opA1_9) opB2_9 a b c d - mul9 (mul9 opB2_9 opA1_9) opP9 a b c d) =
+    (fun a b c d => -C9_5 a b c d) := by funext a b c d; revert a b c d; decide
+
+theorem mul9_PI_21 :
+    (fun a b c d => mul9 (mul9 opP9 opB1_9) opA2_9 a b c d - mul9 (mul9 opA2_9 opB1_9) opP9 a b c d) =
+    C9_5 := by funext a b c d; revert a b c d; decide
+
+theorem comm4_P_I (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c1 : Int := if j.val = 0 ∧ l.val = 1 then 1 else if j.val = 1 ∧ l.val = 0 then -1 else 0
+    let c2 : Int := if j.val = 0 ∧ l.val = 2 then 1 else if j.val = 2 ∧ l.val = 0 then -1 else 0
+    let c5 : Int := if j.val = 2 ∧ l.val = 1 then 1 else if j.val = 1 ∧ l.val = 2 then -1 else 0
+    comm4Spec opP9 (bK1_9 j) opI9 (bK2_9 l) c1 c2 0 0 c5 a1 a2 b1 b2 := by
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [comm4Spec, comm4_9, C9_1, bK1_9, bK2_9, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_1, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_P_A1, ← mul9_P_A2]; omega
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [comm4Spec, comm4_9, C9_2, bK1_9, bK2_9, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_2, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_P_B1, ← mul9_P_B2]; omega
+  | ⟨1, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have hL : mul9 (mul9 opP9 opA1_9) opA2_9 = mul9 (mul9 opA2_9 opA1_9) opP9 := by
+      rw [mul9_P_A1, mul9_assoc, mul9_P_A2, ← mul9_assoc]
+    rw [hL]; omega
+  | ⟨1, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have h : mul9 (mul9 opP9 opA1_9) opB2_9 a1 a2 b1 b2 - mul9 (mul9 opB2_9 opA1_9) opP9 a1 a2 b1 b2 =
+        -C9_5 a1 a2 b1 b2 :=
+      congrFun (congrFun (congrFun (congrFun mul9_PI_12 a1) a2) b1) b2
+    rw [h]
+  | ⟨2, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have h : mul9 (mul9 opP9 opB1_9) opA2_9 a1 a2 b1 b2 - mul9 (mul9 opA2_9 opB1_9) opP9 a1 a2 b1 b2 =
+        C9_5 a1 a2 b1 b2 :=
+      congrFun (congrFun (congrFun (congrFun mul9_PI_21 a1) a2) b1) b2
+    rw [h]
+  | ⟨2, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have hL : mul9 (mul9 opP9 opB1_9) opB2_9 = mul9 (mul9 opB2_9 opB1_9) opP9 := by
+      rw [mul9_P_B1, mul9_assoc, mul9_P_B2, ← mul9_assoc]
+    rw [hL]; omega
+
+theorem comm4_I_Q (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c3 : Int := if (j.val = 0 ∧ l.val = 1) ∨ (j.val = 1 ∧ l.val = 0) then 1 else 0
+    let c4 : Int := if j.val = 0 ∧ l.val = 2 then 1 else if j.val = 2 ∧ l.val = 0 then -1 else 0
+    let c5 : Int := if (j.val = 1 ∧ l.val = 2) ∨ (j.val = 2 ∧ l.val = 1) then 1 else 0
+    comm4Spec opI9 (bK1_9 j) opQ9 (bK2_9 l) 0 0 c3 c4 c5 a1 a2 b1 b2 := by
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [comm4Spec, comm4_9, C9_3, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_3, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_A1_Q, mul9_Q_A1]; dsimp only; omega
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_B1_Q, mul9_Q_B1]; omega
+  | ⟨1, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_A1_Q_A2]; omega
+  | ⟨1, _⟩, ⟨2, _⟩ => simp [comm4Spec, comm4_9, C9_5, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨2, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_5, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    have h := congrFun (congrFun (congrFun (congrFun mul9_C5_eq a1) a2) b1) b2
+    rw [← h]
+  | ⟨2, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_B1_Q_B2]; omega
+
+theorem comm4_Q_I (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c3 : Int := if j.val = 0 ∧ l.val = 1 then 1 else if j.val = 1 ∧ l.val = 0 then -1 else 0
+    let c4 : Int := if (j.val = 0 ∧ l.val = 2) ∨ (j.val = 2 ∧ l.val = 0) then 1
+                    else if j.val = 1 ∧ l.val = 1 then -1 else 0
+    comm4Spec opQ9 (bK1_9 j) opI9 (bK2_9 l) 0 0 c3 c4 0 a1 a2 b1 b2 := by
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [comm4Spec, comm4_9, C9_3, bK1_9, bK2_9, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_3, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_Q_A1, mul9_A1_Q]; dsimp only; omega
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+    rw [mul9_Q_B1, mul9_B1_Q]
+  | ⟨1, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_r]
+    have hL : mul9 (mul9 opQ9 opA1_9) opA2_9 = (fun a b c d => -mul9 opQ9 opB2_9 a b c d) := by
+      rw [mul9_Q_A1, mul9_neg_l, mul9_assoc, mul9_A2_sq]
+    have hR : mul9 (mul9 opA2_9 opA1_9) opQ9 = (fun a b c d => -mul9 opB2_9 opQ9 a b c d) := by
+      rw [mul9_assoc, mul9_A1_Q, mul9_neg_r, ← mul9_assoc, mul9_A2_sq]
+    rw [hL, hR]; dsimp only; omega
+  | ⟨1, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have zL : mul9 (mul9 opQ9 opA1_9) opB2_9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_Q_A1, mul9_neg_l, mul9_assoc, mul9_A2_B2, mul9_zero_r]; funext _ _ _ _; simp
+    have zR : mul9 (mul9 opB2_9 opA1_9) opQ9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_assoc, mul9_A1_Q, mul9_neg_r, ← mul9_assoc, mul9_B2_A2, mul9_zero_l]; funext _ _ _ _; simp
+    rw [zL, zR]; omega
+  | ⟨2, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have zL : mul9 (mul9 opQ9 opB1_9) opA2_9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_Q_B1, mul9_assoc, mul9_B2_A2, mul9_zero_r]
+    have zR : mul9 (mul9 opA2_9 opB1_9) opQ9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_assoc, mul9_B1_Q, ← mul9_assoc, mul9_A2_B2, mul9_zero_l]
+    rw [zL, zR]; omega
+  | ⟨2, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_r]
+    have zL : mul9 (mul9 opQ9 opB1_9) opB2_9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_Q_B1, mul9_assoc, mul9_B2_sq, mul9_zero_r]
+    have zR : mul9 (mul9 opB2_9 opB1_9) opQ9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_assoc, mul9_B1_Q, ← mul9_assoc, mul9_B2_sq, mul9_zero_l]
+    rw [zL, zR]; omega
+
+theorem comm4_P_Q (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c3 : Int := if j.val = 0 ∧ l.val = 1 then 1 else if j.val = 1 ∧ l.val = 0 then -1 else 0
+    let c4 : Int := if j.val = 0 ∧ l.val = 2 then 1 else if j.val = 2 ∧ l.val = 0 then -1 else 0
+    let c5 : Int := if j.val = 2 ∧ l.val = 1 then 1 else if j.val = 1 ∧ l.val = 2 then -1 else 0
+    comm4Spec opP9 (bK1_9 j) opQ9 (bK2_9 l) 0 0 c3 c4 c5 a1 a2 b1 b2 := by
+  have redL : mul9 (mul9 (mul9 opP9 (bK1_9 j)) opQ9) (bK2_9 l) =
+      mul9 (mul9 (bK2_9 j) opQ9) (bK2_9 l) := by
+    rw [mul9_P_bK1, mul9_assoc (bK2_9 j) opP9 opQ9, mul9_P_Q]
+  have redR : mul9 (mul9 (mul9 (bK2_9 l) opQ9) (bK1_9 j)) opP9 =
+      mul9 (mul9 (bK2_9 l) opQ9) (bK2_9 j) := by
+    rw [mul9_assoc (mul9 (bK2_9 l) opQ9) (bK1_9 j) opP9, ← mul9_P_bK2,
+        mul9_assoc (bK2_9 l) opQ9 (mul9 opP9 (bK2_9 j)), ← mul9_assoc opQ9 opP9 (bK2_9 j), mul9_Q_P, ← mul9_assoc]
+  simp only [comm4Spec, comm4_9]
+  rw [redL, redR]
+  clear redL redR
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [bK2_9, C9_3, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ => simp [bK2_9, C9_3, mul9_I_l, mul9_I_r]; omega
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [bK2_9, C9_4, mul9_I_l, mul9_I_r]
+  | ⟨2, _⟩, ⟨0, _⟩ => simp [bK2_9, C9_4, mul9_I_l, mul9_I_r]; omega
+  | ⟨1, _⟩, ⟨1, _⟩ => simp [bK2_9]
+  | ⟨2, _⟩, ⟨2, _⟩ => simp [bK2_9]
+  | ⟨1, _⟩, ⟨2, _⟩ =>
+    simp [bK2_9, C9_5]
+    have hL : mul9 (mul9 opA2_9 opQ9) opB2_9 = (fun a b c d => -mul9 (mul9 opA1_9 opQ9) opB2_9 a b c d) := by
+      have ha : mul9 opA2_9 opQ9 = (fun a b c d => -mul9 opA1_9 opQ9 a b c d) := by
+        funext a b c d; have e := congrFun (congrFun (congrFun (congrFun mul9_A1_Q a) b) c) d; omega
+      rw [ha, mul9_neg_l]
+    have hR : mul9 (mul9 opB2_9 opQ9) opA2_9 = (fun a b c d => -mul9 (mul9 opB2_9 opQ9) opA1_9 a b c d) := by
+      have ha : mul9 opQ9 opA2_9 = (fun a b c d => -mul9 opQ9 opA1_9 a b c d) := by
+        funext a b c d; have e := congrFun (congrFun (congrFun (congrFun mul9_Q_A1 a) b) c) d; omega
+      rw [mul9_assoc, ha, mul9_neg_r, ← mul9_assoc]
+    rw [hL, hR]; dsimp only; omega
+  | ⟨2, _⟩, ⟨1, _⟩ =>
+    simp [bK2_9, C9_5]
+    have hL : mul9 (mul9 opB2_9 opQ9) opA2_9 = (fun a b c d => -mul9 (mul9 opB2_9 opQ9) opA1_9 a b c d) := by
+      have ha : mul9 opQ9 opA2_9 = (fun a b c d => -mul9 opQ9 opA1_9 a b c d) := by
+        funext a b c d; have e := congrFun (congrFun (congrFun (congrFun mul9_Q_A1 a) b) c) d; omega
+      rw [mul9_assoc, ha, mul9_neg_r, ← mul9_assoc]
+    have hR : mul9 (mul9 opA2_9 opQ9) opB2_9 = (fun a b c d => -mul9 (mul9 opA1_9 opQ9) opB2_9 a b c d) := by
+      have ha : mul9 opA2_9 opQ9 = (fun a b c d => -mul9 opA1_9 opQ9 a b c d) := by
+        funext a b c d; have e := congrFun (congrFun (congrFun (congrFun mul9_A1_Q a) b) c) d; omega
+      rw [ha, mul9_neg_l]
+    rw [hL, hR]; dsimp only; omega
+
+theorem comm4_Q_P (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c3 : Int := if (j.val = 0 ∧ l.val = 1) ∨ (j.val = 1 ∧ l.val = 0) then 1 else 0
+    let c4 : Int := if (j.val = 0 ∧ l.val = 2) ∨ (j.val = 1 ∧ l.val = 1) ∨ (j.val = 2 ∧ l.val = 0) then 1 else 0
+    comm4Spec opQ9 (bK1_9 j) opP9 (bK2_9 l) 0 0 c3 c4 0 a1 a2 b1 b2 := by
+  have redL : mul9 (mul9 (mul9 opQ9 (bK1_9 j)) opP9) (bK2_9 l) =
+      mul9 (mul9 opQ9 (bK2_9 j)) (bK2_9 l) := by
+    rw [mul9_assoc opQ9 (bK1_9 j) opP9, ← mul9_P_bK2, ← mul9_assoc opQ9 opP9 (bK2_9 j), mul9_Q_P]
+  have redR : mul9 (mul9 (mul9 (bK2_9 l) opP9) (bK1_9 j)) opQ9 =
+      mul9 (mul9 (bK2_9 l) (bK2_9 j)) opQ9 := by
+    rw [mul9_assoc (bK2_9 l) opP9 (bK1_9 j), mul9_P_bK1, ← mul9_assoc (bK2_9 l) (bK2_9 j) opP9,
+        mul9_assoc (mul9 (bK2_9 l) (bK2_9 j)) opP9 opQ9, mul9_P_Q]
+  simp only [comm4Spec, comm4_9]
+  rw [redL, redR]
+  clear redL redR
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ => simp [bK2_9, C9_3, mul9_I_r]
+  | ⟨1, _⟩, ⟨0, _⟩ => simp [bK2_9, C9_3, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨2, _⟩ => simp [bK2_9, C9_4, mul9_I_r]
+  | ⟨1, _⟩, ⟨1, _⟩ => simp [bK2_9, C9_4, mul9_assoc opQ9 opA2_9 opA2_9, mul9_A2_sq]
+  | ⟨2, _⟩, ⟨0, _⟩ => simp [bK2_9, C9_4, mul9_I_l, mul9_I_r]
+  | ⟨1, _⟩, ⟨2, _⟩ => simp [bK2_9, mul9_assoc opQ9 opA2_9 opB2_9, mul9_A2_B2, mul9_B2_A2, mul9_zero_r, mul9_zero_l]
+  | ⟨2, _⟩, ⟨1, _⟩ => simp [bK2_9, mul9_assoc opQ9 opB2_9 opA2_9, mul9_B2_A2, mul9_A2_B2, mul9_zero_r, mul9_zero_l]
+  | ⟨2, _⟩, ⟨2, _⟩ => simp [bK2_9, mul9_assoc opQ9 opB2_9 opB2_9, mul9_B2_sq, mul9_zero_l, mul9_zero_r]
+
+theorem comm4_Q_Q (j l : Fin 3) (a1 a2 b1 b2 : Fin 3) :
+    let c3 : Int := if j.val = 0 ∧ l.val = 1 then 3 else 0
+    let c4 : Int := if j.val = 0 ∧ l.val = 2 then 3 else 0
+    comm4Spec opQ9 (bK1_9 j) opQ9 (bK2_9 l) 0 0 c3 c4 0 a1 a2 b1 b2 := by
+  match j, l with
+  | ⟨0, _⟩, ⟨0, _⟩ => simp [comm4Spec, comm4_9, bK1_9, bK2_9, mul9_I_l, mul9_I_r]
+  | ⟨0, _⟩, ⟨1, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_3, bK1_9, bK2_9, mul9_I_r]
+    rw [mul9_Q_Q, mul9_scale_l_fn, mul9_assoc opA2_9 opQ9 opQ9, mul9_Q_Q, mul9_scale_r_fn]; dsimp only; omega
+  | ⟨0, _⟩, ⟨2, _⟩ =>
+    simp [comm4Spec, comm4_9, C9_4, bK1_9, bK2_9, mul9_I_r]
+    rw [mul9_Q_Q, mul9_scale_l_fn, mul9_assoc opB2_9 opQ9 opQ9, mul9_Q_Q, mul9_scale_r_fn]; dsimp only; omega
+  | ⟨1, _⟩, l' =>
+    simp [comm4Spec, comm4_9, bK1_9]
+    have hL : mul9 (mul9 opQ9 opA1_9) opQ9 = (fun _ _ _ _ => 0) := mul9_Q_A1_Q
+    have hZ : mul9 (mul9 (mul9 (bK2_9 l') opQ9) opA1_9) opQ9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_assoc (bK2_9 l') opQ9 opA1_9, mul9_assoc (bK2_9 l') (mul9 opQ9 opA1_9) opQ9, mul9_Q_A1_Q, mul9_zero_r]
+    rw [hL, mul9_zero_l, hZ]; omega
+  | ⟨2, _⟩, l' =>
+    simp [comm4Spec, comm4_9, bK1_9]
+    have hL : mul9 (mul9 opQ9 opB1_9) opQ9 = (fun _ _ _ _ => 0) := mul9_Q_B1_Q
+    have hZ : mul9 (mul9 (mul9 (bK2_9 l') opQ9) opB1_9) opQ9 = (fun _ _ _ _ => 0) := by
+      rw [mul9_assoc (bK2_9 l') opQ9 opB1_9, mul9_assoc (bK2_9 l') (mul9 opQ9 opB1_9) opQ9, mul9_Q_B1_Q, mul9_zero_r]
+    rw [hL, mul9_zero_l, hZ]; omega
+
+def c1Coef (i j k l : Fin 3) : Int :=
+  if (i.val = 0 ∧ j.val = 0 ∧ k.val = 1 ∧ l.val = 1) ∨
+     (i.val = 0 ∧ j.val = 1 ∧ k.val = 1 ∧ l.val = 0) ∨
+     (i.val = 1 ∧ j.val = 0 ∧ k.val = 0 ∧ l.val = 1) then 1
+  else if i.val = 1 ∧ j.val = 1 ∧ k.val = 0 ∧ l.val = 0 then -1
+  else 0
+
+def c2Coef (i j k l : Fin 3) : Int :=
+  if (i.val = 0 ∧ j.val = 0 ∧ k.val = 1 ∧ l.val = 2) ∨
+     (i.val = 0 ∧ j.val = 1 ∧ k.val = 1 ∧ l.val = 1) ∨
+     (i.val = 0 ∧ j.val = 2 ∧ k.val = 1 ∧ l.val = 0) ∨
+     (i.val = 1 ∧ j.val = 0 ∧ k.val = 0 ∧ l.val = 2) then 1
+  else if i.val = 1 ∧ j.val = 2 ∧ k.val = 0 ∧ l.val = 0 then -1
+  else 0
+
+def c3Coef (i j k l : Fin 3) : Int :=
+  if (i.val = 0 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 1) ∨
+     (i.val = 0 ∧ j.val = 1 ∧ k.val = 2 ∧ l.val = 0) ∨
+     (i.val = 1 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 1) ∨
+     (i.val = 2 ∧ j.val = 0 ∧ k.val = 0 ∧ l.val = 1) ∨
+     (i.val = 2 ∧ j.val = 0 ∧ k.val = 1 ∧ l.val = 1) ∨
+     (i.val = 2 ∧ j.val = 1 ∧ k.val = 1 ∧ l.val = 0) then 1
+  else if (i.val = 1 ∧ j.val = 1 ∧ k.val = 2 ∧ l.val = 0) ∨
+          (i.val = 2 ∧ j.val = 1 ∧ k.val = 0 ∧ l.val = 0) then -1
+  else if i.val = 2 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 1 then 3
+  else 0
+
+def c4Coef (i j k l : Fin 3) : Int :=
+  if (i.val = 0 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 2) ∨
+     (i.val = 1 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 2) ∨
+     (i.val = 2 ∧ j.val = 0 ∧ k.val = 0 ∧ l.val = 2) ∨
+     (i.val = 2 ∧ j.val = 0 ∧ k.val = 1 ∧ l.val = 2) ∨
+     (i.val = 2 ∧ j.val = 1 ∧ k.val = 1 ∧ l.val = 1) ∨
+     (i.val = 2 ∧ j.val = 2 ∧ k.val = 0 ∧ l.val = 0) ∨
+     (i.val = 2 ∧ j.val = 2 ∧ k.val = 1 ∧ l.val = 0) then 1
+  else if (i.val = 0 ∧ j.val = 2 ∧ k.val = 2 ∧ l.val = 0) ∨
+          (i.val = 1 ∧ j.val = 2 ∧ k.val = 2 ∧ l.val = 0) ∨
+          (i.val = 2 ∧ j.val = 1 ∧ k.val = 0 ∧ l.val = 1) then -1
+  else if i.val = 2 ∧ j.val = 0 ∧ k.val = 2 ∧ l.val = 2 then 3
+  else 0
+
+def c5Coef (i j k l : Fin 3) : Int :=
+  if (i.val = 0 ∧ j.val = 1 ∧ k.val = 2 ∧ l.val = 2) ∨
+     (i.val = 0 ∧ j.val = 2 ∧ k.val = 2 ∧ l.val = 1) ∨
+     (i.val = 1 ∧ j.val = 2 ∧ k.val = 0 ∧ l.val = 1) ∨
+     (i.val = 1 ∧ j.val = 2 ∧ k.val = 2 ∧ l.val = 1) then 1
+  else if (i.val = 1 ∧ j.val = 1 ∧ k.val = 0 ∧ l.val = 2) ∨
+          (i.val = 1 ∧ j.val = 1 ∧ k.val = 2 ∧ l.val = 2) then -1
+  else 0
+
+theorem comm4_basis_all (i j k l a1 a2 b1 b2 : Fin 3) :
+    comm4_9 (bR9 i) (bK1_9 j) (bR9 k) (bK2_9 l) a1 a2 b1 b2 =
+      c1Coef i j k l * C9_1 a1 a2 b1 b2 +
+      c2Coef i j k l * C9_2 a1 a2 b1 b2 +
+      c3Coef i j k l * C9_3 a1 a2 b1 b2 +
+      c4Coef i j k l * C9_4 a1 a2 b1 b2 +
+      c5Coef i j k l * C9_5 a1 a2 b1 b2 := by
+  match i, k with
+  | ⟨0, _⟩, ⟨0, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_I_I j l a1 a2 b1 b2
+  | ⟨0, _⟩, ⟨1, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_I_P j l a1 a2 b1 b2
+  | ⟨1, _⟩, ⟨0, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_P_I j l a1 a2 b1 b2
+  | ⟨1, _⟩, ⟨1, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_P_P j l a1 a2 b1 b2
+  | ⟨0, _⟩, ⟨2, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_I_Q j l a1 a2 b1 b2
+  | ⟨2, _⟩, ⟨0, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_Q_I j l a1 a2 b1 b2
+  | ⟨1, _⟩, ⟨2, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_P_Q j l a1 a2 b1 b2
+  | ⟨2, _⟩, ⟨1, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_Q_P j l a1 a2 b1 b2
+  | ⟨2, _⟩, ⟨2, _⟩ => simpa [bR9, c1Coef, c2Coef, c3Coef, c4Coef, c5Coef, comm4Spec] using comm4_Q_Q j l a1 a2 b1 b2
+
+theorem mul9_finSum_raw_l {n : Nat} (F : Fin n → M9) (Y : M9) (a1 a2 b1 b2 : Fin 3) :
+    mul9 (fun x1 x2 y1 y2 => finSum (fun i : Fin n => F i x1 x2 y1 y2)) Y a1 a2 b1 b2 =
+      finSum (fun i : Fin n => mul9 (F i) Y a1 a2 b1 b2) := by
+  induction n with
+  | zero => simp [mul9, finSum]
+  | succ k ih =>
+    have hl : (fun x1 x2 y1 y2 => finSum (fun i : Fin (k + 1) => F i x1 x2 y1 y2)) =
+        (fun x1 x2 y1 y2 => finSum (fun i : Fin k => F ⟨i.val, by omega⟩ x1 x2 y1 y2) +
+          F ⟨k, by omega⟩ x1 x2 y1 y2) := rfl
+    have hadd : ∀ (X1 X2 : M9), mul9 (fun x1 x2 y1 y2 => X1 x1 x2 y1 y2 + X2 x1 x2 y1 y2) Y a1 a2 b1 b2 =
+        mul9 X1 Y a1 a2 b1 b2 + mul9 X2 Y a1 a2 b1 b2 := by
+      intro X1 X2
+      simp only [mul9, finSum]
+      have d : ∀ p q r : Int, (p + q) * r = p * r + q * r := fun p q r => Int.add_mul p q r
+      simp only [d]
+      omega
+    rw [hl, hadd, ih]
+    rfl
+
+theorem mul9_finSum_raw_r {n : Nat} (X : M9) (F : Fin n → M9) (a1 a2 b1 b2 : Fin 3) :
+    mul9 X (fun x1 x2 y1 y2 => finSum (fun i : Fin n => F i x1 x2 y1 y2)) a1 a2 b1 b2 =
+      finSum (fun i : Fin n => mul9 X (F i) a1 a2 b1 b2) := by
+  induction n with
+  | zero => simp [mul9, finSum]
+  | succ k ih =>
+    have hr : (fun x1 x2 y1 y2 => finSum (fun i : Fin (k + 1) => F i x1 x2 y1 y2)) =
+        (fun x1 x2 y1 y2 => finSum (fun i : Fin k => F ⟨i.val, by omega⟩ x1 x2 y1 y2) +
+          F ⟨k, by omega⟩ x1 x2 y1 y2) := rfl
+    have hadd : ∀ (Y1 Y2 : M9), mul9 X (fun x1 x2 y1 y2 => Y1 x1 x2 y1 y2 + Y2 x1 x2 y1 y2) a1 a2 b1 b2 =
+        mul9 X Y1 a1 a2 b1 b2 + mul9 X Y2 a1 a2 b1 b2 := by
+      intro Y1 Y2
+      simp only [mul9, finSum]
+      have d : ∀ p q r : Int, p * (q + r) = p * q + p * r := fun p q r => Int.mul_add p q r
+      simp only [d]
+      omega
+    rw [hr, hadd, ih]
+    rfl
+
+theorem mul9_scale_l (c : Int) (X Y : M9) (a1 a2 b1 b2 : Fin 3) :
+    mul9 (fun x1 x2 y1 y2 => c * X x1 x2 y1 y2) Y a1 a2 b1 b2 = c * mul9 X Y a1 a2 b1 b2 :=
+  congrFun (congrFun (congrFun (congrFun (mul9_scale_l_fn c X Y) a1) a2) b1) b2
+
+theorem mul9_scale_r (c : Int) (X Y : M9) (a1 a2 b1 b2 : Fin 3) :
+    mul9 X (fun x1 x2 y1 y2 => c * Y x1 x2 y1 y2) a1 a2 b1 b2 = c * mul9 X Y a1 a2 b1 b2 :=
+  congrFun (congrFun (congrFun (congrFun (mul9_scale_r_fn c X Y) a1) a2) b1) b2
+
+theorem comm4_9_finSum (w1 w2 w3 w4 : Fin 3 → Int) (a1 a2 b1 b2 : Fin 3) :
+    comm4_9
+      (fun x1 x2 y1 y2 => finSum (fun i : Fin 3 => w1 i * bR9 i x1 x2 y1 y2))
+      (fun x1 x2 y1 y2 => finSum (fun j : Fin 3 => w2 j * bK1_9 j x1 x2 y1 y2))
+      (fun x1 x2 y1 y2 => finSum (fun k : Fin 3 => w3 k * bR9 k x1 x2 y1 y2))
+      (fun x1 x2 y1 y2 => finSum (fun l : Fin 3 => w4 l * bK2_9 l x1 x2 y1 y2)) a1 a2 b1 b2 =
+    finSum (fun i : Fin 3 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+      w1 i * w2 j * w3 k * w4 l * comm4_9 (bR9 i) (bK1_9 j) (bR9 k) (bK2_9 l) a1 a2 b1 b2)))) := by
+  simp only [comm4_9]
+  have stepL1 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun i : Fin 3 => w1 i * bR9 i p1 p2 q1 q2))
+           (fun p1 p2 q1 q2 => finSum (fun j : Fin 3 => w2 j * bK1_9 j p1 p2 q1 q2)) =
+      (fun x1 x2 y1 y2 => finSum (fun i : Fin 3 => finSum (fun j : Fin 3 =>
+        (w1 i * w2 j) * mul9 (bR9 i) (bK1_9 j) x1 x2 y1 y2))) := by
+    funext x1 x2 y1 y2
+    rw [mul9_finSum_raw_l]; congr 1; funext i
+    rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext j
+    rw [mul9_scale_r, Int.mul_assoc]
+  have stepL2 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun i : Fin 3 => finSum (fun j : Fin 3 =>
+        (w1 i * w2 j) * mul9 (bR9 i) (bK1_9 j) p1 p2 q1 q2)))
+        (fun p1 p2 q1 q2 => finSum (fun k : Fin 3 => w3 k * bR9 k p1 p2 q1 q2)) =
+      (fun x1 x2 y1 y2 => finSum (fun i : Fin 3 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 =>
+        (w1 i * w2 j * w3 k) * mul9 (mul9 (bR9 i) (bK1_9 j)) (bR9 k) x1 x2 y1 y2)))) := by
+    funext x1 x2 y1 y2
+    rw [mul9_finSum_raw_l]; congr 1; funext i
+    rw [mul9_finSum_raw_l]; congr 1; funext j
+    rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext k
+    rw [mul9_scale_r]; grind
+  have stepL3 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun i : Fin 3 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 =>
+        (w1 i * w2 j * w3 k) * mul9 (mul9 (bR9 i) (bK1_9 j)) (bR9 k) p1 p2 q1 q2))))
+        (fun p1 p2 q1 q2 => finSum (fun l : Fin 3 => w4 l * bK2_9 l p1 p2 q1 q2)) a1 a2 b1 b2 =
+      finSum (fun i : Fin 3 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bR9 i) (bK1_9 j)) (bR9 k)) (bK2_9 l) a1 a2 b1 b2)))) := by
+    rw [mul9_finSum_raw_l]; congr 1; funext i
+    rw [mul9_finSum_raw_l]; congr 1; funext j
+    rw [mul9_finSum_raw_l]; congr 1; funext k
+    rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext l
+    rw [mul9_scale_r]; grind
+  have stepR1 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun l : Fin 3 => w4 l * bK2_9 l p1 p2 q1 q2))
+           (fun p1 p2 q1 q2 => finSum (fun k : Fin 3 => w3 k * bR9 k p1 p2 q1 q2)) =
+      (fun x1 x2 y1 y2 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w3 k * w4 l) * mul9 (bK2_9 l) (bR9 k) x1 x2 y1 y2))) := by
+    funext x1 x2 y1 y2
+    have htmp : mul9 (fun p1 p2 q1 q2 => finSum (fun l : Fin 3 => w4 l * bK2_9 l p1 p2 q1 q2))
+                     (fun p1 p2 q1 q2 => finSum (fun k : Fin 3 => w3 k * bR9 k p1 p2 q1 q2)) x1 x2 y1 y2 =
+        finSum (fun l : Fin 3 => finSum (fun k : Fin 3 =>
+          (w3 k * w4 l) * mul9 (bK2_9 l) (bR9 k) x1 x2 y1 y2)) := by
+      rw [mul9_finSum_raw_l]; congr 1; funext l
+      rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext k
+      rw [mul9_scale_r]; grind
+    rw [htmp, finSum_comm]
+  have stepR2 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w3 k * w4 l) * mul9 (bK2_9 l) (bR9 k) p1 p2 q1 q2)))
+        (fun p1 p2 q1 q2 => finSum (fun j : Fin 3 => w2 j * bK1_9 j p1 p2 q1 q2)) =
+      (fun x1 x2 y1 y2 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) x1 x2 y1 y2)))) := by
+    funext x1 x2 y1 y2
+    have htmp :
+        mul9 (fun p1 p2 q1 q2 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+          (w3 k * w4 l) * mul9 (bK2_9 l) (bR9 k) p1 p2 q1 q2)))
+          (fun p1 p2 q1 q2 => finSum (fun j : Fin 3 => w2 j * bK1_9 j p1 p2 q1 q2)) x1 x2 y1 y2 =
+        finSum (fun k : Fin 3 => finSum (fun l : Fin 3 => finSum (fun j : Fin 3 =>
+          (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) x1 x2 y1 y2))) := by
+      rw [mul9_finSum_raw_l]; congr 1; funext k
+      rw [mul9_finSum_raw_l]; congr 1; funext l
+      rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext j
+      rw [mul9_scale_r]; grind
+    rw [htmp]
+    have c1 : ∀ k : Fin 3, finSum (fun l : Fin 3 => finSum (fun j : Fin 3 =>
+        (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) x1 x2 y1 y2)) =
+        finSum (fun j : Fin 3 => finSum (fun l : Fin 3 =>
+        (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) x1 x2 y1 y2)) :=
+      fun k => finSum_comm _
+    simp only [c1]
+    exact finSum_comm _
+  have stepR3 :
+      mul9 (fun p1 p2 q1 q2 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) p1 p2 q1 q2))))
+        (fun p1 p2 q1 q2 => finSum (fun i : Fin 3 => w1 i * bR9 i p1 p2 q1 q2)) a1 a2 b1 b2 =
+      finSum (fun i : Fin 3 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2)))) := by
+    have htmp :
+        mul9 (fun p1 p2 q1 q2 => finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+          (w2 j * w3 k * w4 l) * mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j) p1 p2 q1 q2))))
+          (fun p1 p2 q1 q2 => finSum (fun i : Fin 3 => w1 i * bR9 i p1 p2 q1 q2)) a1 a2 b1 b2 =
+        finSum (fun j : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 => finSum (fun i : Fin 3 =>
+          (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2)))) := by
+      rw [mul9_finSum_raw_l]; congr 1; funext j
+      rw [mul9_finSum_raw_l]; congr 1; funext k
+      rw [mul9_finSum_raw_l]; congr 1; funext l
+      rw [mul9_scale_l, mul9_finSum_raw_r, finSum_mul_left]; congr 1; funext i
+      rw [mul9_scale_r]; grind
+    rw [htmp]
+    have c1 : ∀ j k : Fin 3, finSum (fun l : Fin 3 => finSum (fun i : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2)) =
+        finSum (fun i : Fin 3 => finSum (fun l : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2)) :=
+      fun j k => finSum_comm _
+    have c2 : ∀ j : Fin 3, finSum (fun k : Fin 3 => finSum (fun i : Fin 3 => finSum (fun l : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2))) =
+        finSum (fun i : Fin 3 => finSum (fun k : Fin 3 => finSum (fun l : Fin 3 =>
+        (w1 i * w2 j * w3 k * w4 l) * mul9 (mul9 (mul9 (bK2_9 l) (bR9 k)) (bK1_9 j)) (bR9 i) a1 a2 b1 b2))) :=
+      fun j => finSum_comm _
+    simp only [c1, c2]
+    exact finSum_comm _
+  rw [stepL1, stepL2, stepL3, stepR1, stepR2, stepR3]
+  rw [← finSum_sub]; congr 1; funext i
+  rw [← finSum_sub]; congr 1; funext j
+  rw [← finSum_sub]; congr 1; funext k
+  rw [← finSum_sub]; congr 1; funext l
+  rw [← Int.mul_sub]
+
+def vec3 (c0 c1 c2 : Int) (i : Fin 3) : Int :=
+  if i.val = 0 then c0 else if i.val = 1 then c1 else c2
+
+def R_so3_poly (Z : Int) : M9 :=
+  fun a1 a2 b1 b2 => finSum (fun i : Fin 3 =>
+    vec3 (Z * (Z + 2)) (4 * (Z + 2)) (-4 * Z) i * bR9 i a1 a2 b1 b2)
+
+def K1_so3_poly (U b : Int) : M9 :=
+  fun a1 a2 b1 b2 => finSum (fun i : Fin 3 =>
+    vec3 32 (8 * b * U) (b * b * U * (U + 1)) i * bK1_9 i a1 a2 b1 b2)
+
+def K2_so3_poly (V b : Int) : M9 :=
+  fun a1 a2 b1 b2 => finSum (fun i : Fin 3 =>
+    vec3 32 (8 * b * V) (b * b * V * (V + 1)) i * bK2_9 i a1 a2 b1 b2)
+
+theorem finSum_3 (f : Fin 3 → Int) : finSum f = f 0 + f 1 + f 2 := by
+  simp [finSum]
+
+theorem finSum4_c1 (w1 w2 w3 w4 : Fin 3 → Int) :
+    finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c1Coef i j k l)))) =
+    w1 0 * w2 0 * w3 1 * w4 1 + w1 0 * w2 1 * w3 1 * w4 0 + w1 1 * w2 0 * w3 0 * w4 1 - w1 1 * w2 1 * w3 0 * w4 0 := by
+  simp [finSum_3, c1Coef]; omega
+
+theorem finSum4_c2 (w1 w2 w3 w4 : Fin 3 → Int) :
+    finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c2Coef i j k l)))) =
+    w1 0 * w2 0 * w3 1 * w4 2 + w1 0 * w2 1 * w3 1 * w4 1 + w1 0 * w2 2 * w3 1 * w4 0 + w1 1 * w2 0 * w3 0 * w4 2 -
+    w1 1 * w2 2 * w3 0 * w4 0 := by
+  simp [finSum_3, c2Coef]; omega
+
+theorem finSum4_c3 (w1 w2 w3 w4 : Fin 3 → Int) :
+    finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c3Coef i j k l)))) =
+    w1 0 * w2 0 * w3 2 * w4 1 + w1 0 * w2 1 * w3 2 * w4 0 + w1 1 * w2 0 * w3 2 * w4 1 - w1 1 * w2 1 * w3 2 * w4 0 +
+    w1 2 * w2 0 * w3 0 * w4 1 + w1 2 * w2 0 * w3 1 * w4 1 + 3 * (w1 2 * w2 0 * w3 2 * w4 1) - w1 2 * w2 1 * w3 0 * w4 0 +
+    w1 2 * w2 1 * w3 1 * w4 0 := by
+  simp [finSum_3, c3Coef]; omega
+
+theorem finSum4_c4 (w1 w2 w3 w4 : Fin 3 → Int) :
+    finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c4Coef i j k l)))) =
+    w1 0 * w2 0 * w3 2 * w4 2 - w1 0 * w2 2 * w3 2 * w4 0 + w1 1 * w2 0 * w3 2 * w4 2 - w1 1 * w2 2 * w3 2 * w4 0 +
+    w1 2 * w2 0 * w3 0 * w4 2 + w1 2 * w2 0 * w3 1 * w4 2 + 3 * (w1 2 * w2 0 * w3 2 * w4 2) - w1 2 * w2 1 * w3 0 * w4 1 +
+    w1 2 * w2 1 * w3 1 * w4 1 + w1 2 * w2 2 * w3 0 * w4 0 + w1 2 * w2 2 * w3 1 * w4 0 := by
+  simp [finSum_3, c4Coef]; omega
+
+theorem finSum4_c5 (w1 w2 w3 w4 : Fin 3 → Int) :
+    finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c5Coef i j k l)))) =
+    w1 0 * w2 1 * w3 2 * w4 2 + w1 0 * w2 2 * w3 2 * w4 1 - w1 1 * w2 1 * w3 0 * w4 2 - w1 1 * w2 1 * w3 2 * w4 2 +
+    w1 1 * w2 2 * w3 0 * w4 1 + w1 1 * w2 2 * w3 2 * w4 1 := by
+  simp [finSum_3, c5Coef]; omega
+
+theorem so3_5polys_zero (U V b : Int) :
+    let w1 := vec3 ((V - U) * (V - U + 2)) (4 * (V - U + 2)) (-4 * (V - U))
+    let w2 := vec3 32 (8 * b * U) (b * b * U * (U + 1))
+    let w3 := vec3 ((-U - V) * (-U - V + 2)) (4 * (-U - V + 2)) (-4 * (-U - V))
+    let w4 := vec3 32 (8 * b * V) (b * b * V * (V + 1))
+    (finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c1Coef i j k l)))) = 0) ∧
+    (finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c2Coef i j k l)))) = 0) ∧
+    (finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c3Coef i j k l)))) = 0) ∧
+    (finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c4Coef i j k l)))) = 0) ∧
+    (finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => w1 i * w2 j * w3 k * w4 l * c5Coef i j k l)))) = 0) := by
+  intro w1 w2 w3 w4
+  rw [finSum4_c1, finSum4_c2, finSum4_c3, finSum4_c4, finSum4_c5]
+  simp only [w1, w2, w3, w4, vec3]
+  simp
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> grind
+
+/-- **Gap 3 Theorem 3 (Exact All-`(U, V, b)` Polynomial Reflection Equation for `Ñ = 3` Singular `so_3` Block)**:
+    For ALL `U, V, b : Int`, `K_{sing, so_3}(U/4, b)` (cleared denominator factor `32`) obeys the exact
+    `so_3` reflection equation identically on all `9` two-site states `(a1, a2, b1, b2) : Fin 3`. -/
+theorem so3_singular_block_re_all_uv (U V b : Int) :
+    ∀ a1 a2 b1 b2 : Fin 3,
+      mul9 (mul9 (mul9 (R_so3_poly (V - U)) (K1_so3_poly U b))
+        (R_so3_poly (-U - V))) (K2_so3_poly V b) a1 a2 b1 b2 =
+      mul9 (mul9 (mul9 (K2_so3_poly V b) (R_so3_poly (-U - V)))
+        (K1_so3_poly U b)) (R_so3_poly (V - U)) a1 a2 b1 b2 := by
+  intro a1 a2 b1 b2
+  suffices h : comm4_9 (R_so3_poly (V - U)) (K1_so3_poly U b)
+      (R_so3_poly (-U - V)) (K2_so3_poly V b) a1 a2 b1 b2 = 0 by
+    simp only [comm4_9] at h
+    omega
+  unfold R_so3_poly K1_so3_poly K2_so3_poly
+  rw [comm4_9_finSum]
+  have hde : ∀ i j k l : Fin 3,
+      comm4_9 (bR9 i) (bK1_9 j) (bR9 k) (bK2_9 l) a1 a2 b1 b2 =
+        c1Coef i j k l * C9_1 a1 a2 b1 b2 + c2Coef i j k l * C9_2 a1 a2 b1 b2 +
+        c3Coef i j k l * C9_3 a1 a2 b1 b2 + c4Coef i j k l * C9_4 a1 a2 b1 b2 +
+        c5Coef i j k l * C9_5 a1 a2 b1 b2 :=
+    fun i j k l => comm4_basis_all i j k l a1 a2 b1 b2
+  simp only [hde]
+  obtain ⟨h1, h2, h3, h4, h5⟩ := so3_5polys_zero U V b
+  have splitSum : ∀ f1 f2 f3 f4 f5 : Fin 3 → Fin 3 → Fin 3 → Fin 3 → Int,
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l =>
+        f1 i j k l + f2 i j k l + f3 i j k l + f4 i j k l + f5 i j k l)))) =
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => f1 i j k l)))) +
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => f2 i j k l)))) +
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => f3 i j k l)))) +
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => f4 i j k l)))) +
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => f5 i j k l)))) := by
+    intro f1 f2 f3 f4 f5
+    simp only [finSum_add]
+  have mulDist : ∀ (w a b c d e c1 c2 c3 c4 c5 : Int),
+      w * (a * c1 + b * c2 + c * c3 + d * c4 + e * c5) =
+      (w * a) * c1 + (w * b) * c2 + (w * c) * c3 + (w * d) * c4 + (w * e) * c5 := by
+    intro w a b c d e c1 c2 c3 c4 c5
+    rw [Int.mul_add, Int.mul_add, Int.mul_add, Int.mul_add]
+    simp only [Int.mul_assoc]
+  simp only [mulDist]
+  rw [splitSum]
+  have scOut : ∀ (C : Int) (g : Fin 3 → Fin 3 → Fin 3 → Fin 3 → Int),
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => g i j k l * C)))) =
+      finSum (fun i => finSum (fun j => finSum (fun k => finSum (fun l => g i j k l)))) * C := by
+    intro C g
+    simp only [finSum_mul_right]
+  rw [scOut (C9_1 a1 a2 b1 b2), scOut (C9_2 a1 a2 b1 b2), scOut (C9_3 a1 a2 b1 b2),
+      scOut (C9_4 a1 a2 b1 b2), scOut (C9_5 a1 a2 b1 b2)]
+  rw [h1, h2, h3, h4, h5]
+  simp
+
+end PartVII_GapResolutions
+
 end MPSBetheOverlap

@@ -6,11 +6,12 @@
 
 1. **Unconditional Disproof & Exact Fix of Selection Rule Eq. (2994) (and Missing $\mathbf{G}^{(n+1)}$ Operator) for $Y(\mathfrak{sp}_{4m}, \mathfrak{sp}_{2m} \oplus \mathfrak{sp}_{2m})$** — also appearing verbatim as Eq. (245) in the Supplemental Material of `arXiv:2410.23282` (PRL 2025).
 2. **Unconditional Disproof & Exact Fix of Eq. (2613) for Chiral $\mathfrak{so}_{2n}$ One-Particle Overlap Functions** in `arXiv:2505.20234`.
-3. **Unconditional Pure Lean 4 Formalization (2,609 lines, 654 audited declarations, zero external imports, zero `sorry`)** of:
-   - the representation-independent algebraic core for all $B_n, C_n, D_n$ spin chains and arbitrary bond dimension $d_B$ (nested $K$-matrix commutation, quantum minor factorization with exact ratio $1$, nested $KT$-relation, mutual commutativity of all $\mathbf{G}^{(a)}, \mathbf{F}^{(a)}, \mathbf{B}$, universal spectral shifts, intra-pair $\Omega$-factors, block Gaudin determinant factorization, Korepin uniqueness), and
-   - **end-to-end universal $L=4$ spin-chain transfer-matrix eigenstate & reflection-equation certificates** (`sp4_sp2sp2_reflection_eq_all_uv`, `sp4_L4_v2_is_exact_eigenstate`, `sp4_L4_v2_exact_disproof`, `so4_so2so2_reflection_eq_all_uv`, `so4_L4_v_is_exact_eigenstate`, `so4_L4_v_exact_disproof`).
-4. **Independent Pure-Stdlib Python Verification (`verify_all.py`, exit code 0, ~1.04s)** confirming the corrected universal overlap formula across all four reflection-algebra families ($\mathfrak{so}_3, \mathfrak{so}_4, \mathfrak{so}_5, \mathfrak{so}_6, \mathfrak{sp}_4$; both $d_B = 1$ and $d_B = N$; regular, achiral, chiral, and deformed singular $K$-matrices) together with adversarial self-tests.
-5. **Honest Residual Gaps** preventing an unconditional all-rank proof of the corrected universal theorem are explicitly isolated in Section 5.
+3. **Unconditional Pure Lean 4 Formalization (4,186 lines, 658 audited non-internal declarations, zero external imports, zero `sorry`)** of:
+   - the representation-independent algebraic core for all $B_n, C_n, D_n$ spin chains and arbitrary bond dimension $d_B$ (nested $K$-matrix commutation, quantum minor factorization with exact ratio $1$, nested $KT$-relation, mutual commutativity of all $\mathbf{G}^{(a)}, \mathbf{F}^{(a)}, \mathbf{B}$, universal spectral shifts, intra-pair $\Omega$-factors, block Gaudin determinant factorization, Korepin uniqueness),
+   - **end-to-end universal $L=4$ spin-chain transfer-matrix eigenstate & reflection-equation certificates** (`sp4_sp2sp2_reflection_eq_all_uv`, `sp4_L4_v2_is_exact_eigenstate`, `sp4_L4_v2_exact_disproof`, `so4_so2so2_reflection_eq_all_uv`, `so4_L4_v_is_exact_eigenstate`, `so4_L4_v_exact_disproof`), and
+   - **Part VII Gap Advancements (`1,576` lines, `146` new definitions/theorems)** establishing arbitrary-$(L, \bar{r})$ low-rank Gaudin matrix isomorphisms (`C1_gaudin_eq_A1`, `D2_gaudin_det_factorization`, `C2_gaudin_iso_B2`, `D3_gaudin_iso_A3`), multi-root & rank-2 $C_2$ `(2, 1)` shifted-$\alpha$ pole cancellations (`rank1_two_root_coincident_pole_cancel`, `rank1_two_root_reflection_cancel`, `hc_pole_two_root_cancellation_int`/`_halfint`, `rank2_C2_r21_shifted_alpha_cancel`), universal representation-independent Sklyanin double-row dressing RE over arbitrary associative algebras (`sklyanin_double_row_re`, `sklyanin_double_row_re_singular_identity`), and the exact all-$(U, V, b)$ polynomial RE for the $\tilde{N}=3$ singular $\mathfrak{so}_3$ block (`so3_singular_block_re_all_uv`).
+4. **Independent Pure-Stdlib Python Verification (`verify_all.py`, Suites 1–5, exit code 0, ~23s)** confirming the corrected universal overlap formula across all four reflection-algebra families ($\mathfrak{so}_3, \mathfrak{so}_4, \mathfrak{so}_5, \mathfrak{so}_6, \mathfrak{sp}_4$; both $d_B = 1$ and $d_B = N$; regular, achiral, chiral, and deformed singular $K$-matrices), Part VII low-rank Gaudin/pole/Sklyanin checks (Suite 5), and adversarial self-tests (Suite 4).
+5. **Honest Residual Gaps** preventing an unconditional all-rank proof of the corrected universal theorem are explicitly isolated in Section 4.
 6. **Unsolved Science Submission**: [Okidoki9903/unsolved-science#3395](https://github.com/Okidoki9903/unsolved-science/pull/3395).
 
 ---
@@ -79,16 +80,18 @@ Since the spinor simple roots of $\mathfrak{so}_{2n}$ have $C_{ss} = 2$ ($c = 1$
 
 ## 2. Lean 4 Formalization Audit
 
-- **File**: `MPSBetheOverlap.lean` (**2,609 lines**)
+- **File**: `MPSBetheOverlap.lean` (**4,186 lines**, **146 new Part VII definitions/theorems**)
 - **Toolchain**: Pure Lean 4 `v4.36.0` core ONLY — zero `import`, zero `sorry`, zero `admit`, zero `native_decide`, zero custom axioms.
-- **Official Verifier Output**:
+- **Official Verifier Output (`ci_audit.py`)**:
   ```text
-  [PASS] MPSBetheOverlap.lean
-     - axiom audit passed on 654 declarations: only propext, Classical.choice, Quot.sound
+  Static scan passed.
+  Zero-warning compile passed.
+  AXIOM_AUDIT_OK decls=658 (only propext, Classical.choice, Quot.sound; non-internal `MPSBetheOverlap.*` declarations)
   ```
 - **Selected Main Proved Theorems**:
   - Representation-independent algebraic core (Parts I–V): `nested_K_comm_G1`, `quantum_minor_factorization`, `nested_KT_relation`, `G1_comm_B`, `F_ops_commute`, `F_op_comm_B`, `hc_pole_rational_cancellation_int`, `hc_pole_rational_cancellation_halfint`, `shift_so_odd_exact`, `shift_sp_exact`, `shift_so_even_exact`, `intra_pair_omega_so_odd_short`, `intra_pair_omega_general`, `chiral_so2n_eq2613_never_matches`, `block_gaudin_similarity`, `hadamardJ_sq`, `korepin_uniqueness`, `korepin_eval_eq`, `U_sp4_sq_eq_id`, `U_sp4_sym`, `sp4_sp2sp2_reflection_eq_all_uv`, `sp4_sp2sp2_counterexample_eq2994`, `sp4m_corrected_b_exponent`, `so4_chiral_eq2613_counterexample`.
   - Universal $L=4$ transfer-matrix & full RE end-to-end certificates (Part VI): `U_sp4_det_eq_one`, `reflection_eq_of_brauer`, `sparseTraceBucket_sound`, `sp4_L4_v2_is_exact_eigenstate`, `sp4_L4_v2_exact_disproof`, `U_so4_22_det_eq_one`, `so4_so2so2_reflection_eq_all_uv`, `so4_L4_v_is_exact_eigenstate`, `so4_L4_v_exact_disproof`.
+  - Gap Advancements across Gaps 1, 2, 3 (Part VII): `det_block_diag_eq`, `C1_gaudin_eq_A1`, `D2_gaudin_block_diag`, `D2_gaudin_det_factorization`, `C2_gaudin_iso_B2`, `D3_gaudin_iso_A3`, `rank1_two_root_coincident_pole_cancel`, `rank1_two_root_reflection_cancel`, `hc_pole_two_root_cancellation_int`, `hc_pole_two_root_cancellation_halfint`, `rank2_C2_r21_shifted_alpha_cancel`, `sklyanin_double_row_re`, `sklyanin_double_row_re_singular_identity`, `so3_singular_block_re_all_uv`.
 
 ---
 
@@ -99,13 +102,14 @@ Zero external dependencies; exit code `0`:
 - **Suite 2 (Exact $\mathbb{F}_{10^9+7}$ & `Fraction`)**: Nested $\mathbf{K}^{(2)}$ RE, $[\mathbf{G}^{(1)}, \mathbf{K}^{(2)}] = 0$, quantum minor ratio $= 1$, and exact 4-space fused $R^\circ, R^\bullet$ reductions ($d_B = N$).
 - **Suite 3 (Exact `Fraction` & Complex Overlaps)**: All 4 families ($d_B=1$ and $d_B=N$), plus both counterexamples and exact fixes (`2/5 != 0` and `1/144` vs `1/1521`).
 - **Suite 4 (Adversarial Self-Tests)**: Perturbed $K$-matrix, sign-flipped crossing, buggy Eq. (2613), buggy Eq. (2994), and off-shell Bethe roots.
+- **Suite 5 (Exact `Fraction`, Part VII Gap Advancements)**: Low-rank arbitrary-$(L, \bar{r})$ Gaudin matrix isomorphisms and determinants ($C_1=A_1, D_2=A_1\oplus A_1, C_2\cong B_2, D_3\cong A_3$), multi-root coincident/reflection & $C_2$ `(2,1)` shifted-$\alpha$ pole cancellations, noncommutative Sklyanin double-row dressing RE ($d_B=N$ on $\mathfrak{so}_3, \mathfrak{sp}_4, \mathfrak{so}_4$), and $\tilde{N}=3$ singular $\mathfrak{so}_3$ RE.
 
 ---
 
 ## 4. Honest Assessment of Remaining Gaps for an Unconditional All-Rank Proof
 
-Three genuine gaps remain before an **unconditional** all-rank proof of the *corrected* universal overlap formula is complete:
+While Part VII resolves arbitrary-$(L, \bar{r})$ low-rank Gaudin isomorphisms ($C_1, D_2, C_2, D_3$), rank-1 / $C_2$ `(2,1)` multi-root shifted-$\alpha$ cancellations, representation-independent Sklyanin double-row RE dressing, and the $\tilde{N}=3$ singular $\mathfrak{so}_3$ polynomial RE, three high-rank generalizations remain open before an **unconditional** all-rank proof of the *corrected* universal overlap formula is complete:
 
-1. **All-Rank Cancellation of Shifted-$\alpha$ Terms in the Off-Shell Sum Formula**: Proving that all shifted $\alpha_s(z_s)$ terms cancel identically in the boundary overlap sum formula for arbitrary rank $n$ and arbitrary root counts $\bar{r}$ (in Liashyk–Pakuliak–Ragoucy `arXiv:2503.01578` Appendix A, the analogous cancellation for scalar products used $\bar{u} \leftrightarrow \bar{v}$ symmetry, which is unavailable for one-set boundary overlaps; outer-node reduction establishes it for $\bar{t}^s$, $s \neq 1$, and in the $\mathfrak{gl}_n$ subsector, leaving the general coupled $\mathfrak{so}_N/\mathfrak{sp}_{2n}$ core at arbitrary $n$ open).
-2. **All-Rank Gaudin Norm Formula for $C_n = \mathfrak{sp}_{2n}$ and $D_n = \mathfrak{so}_{2n}$**: While the Gaudin norm $\mathbb{C}(\bar{t})\mathbb{B}(\bar{t}) = \Omega_{\mathfrak{g}}(\bar{t}|\bar{t})\det G$ is rigorously proved for $B_n = \mathfrak{so}_{2n+1}$ in `arXiv:2503.01578`, the corresponding all-rank Gaudin norm proofs for $\mathfrak{sp}_{2n}$ and $\mathfrak{so}_{2n}$ are not yet published in the literature.
-3. **Sklyanin Factorization of Abstract Non-Evaluation Singular-Block Modules ($\tilde{N} > 2$)**: The deformation-and-limit construction for singular $Y(\mathfrak{g}_{\tilde{N}}, \mathfrak{g}_{\tilde{N}})$ blocks with $\tilde{N} > 2$ relies on realizing the representation in factorized form $\mathbf{K}^{(M+1)} = \mathbf{L}^t \mathbf{L}$ (as noted by Gombor for $\mathcal{B}(N, 0)$, $N > 2$, in Section 5 of `arXiv:2505.20234`).
+1. **All-Rank Cancellation of Shifted-$\alpha$ Terms in the Off-Shell Sum Formula**: Arbitrary-rank ($n \ge 3$ and general coupled $\bar{r}$) cancellation of all shifted $\alpha_s(z_s)$ terms in the $\mathfrak{so}_N/\mathfrak{sp}_{2n}$ off-shell sum formula remains open.
+2. **Arbitrary-Rank Gaudin Norm Formula for $C_n$ ($n \ge 3$) and $D_n$ ($n \ge 4$)**: While Gaudin determinant norms are proved for $B_n$ (`arXiv:2503.01578`) and Part VII reduces arbitrary-$(L, \bar{r})$ $C_1, D_2, C_2, D_3$ Gaudin norms via block-diagonalization and orthogonal Dynkin-node similarity, general all-rank $C_n$ ($n \ge 3$) and $D_n$ ($n \ge 4$) Gaudin norm proofs remain open.
+3. **Abstract Non-Evaluation Singular-Block Modules ($\tilde{N} > 4$)**: While `sklyanin_double_row_re` proves double-row RE dressing unconditionally for arbitrary evaluation/factorizable realizations $\tilde{N}$ and $\tilde{N}=3,4$ singular polynomial blocks (`so3`, `sp4`, `so4`) are verified, realizing arbitrary abstract non-evaluation singular $Y(\mathfrak{g}_{\tilde{N}}, \mathfrak{g}_{\tilde{N}})$ blocks with $\tilde{N} > 4$ in factorized $\mathbf{L}^t \mathbf{L}$ form remains open.

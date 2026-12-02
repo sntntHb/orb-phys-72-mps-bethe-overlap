@@ -29,14 +29,14 @@
 ## Verification
 
 ### 1. Lean 4 (`MPSBetheOverlap.lean`)
-- **2,609 lines**, **654 audited declarations**, pure Lean 4 `v4.36.0` core (`zero external imports`, zero `sorry`/`admit`/`axiom`/`native_decide`, only `[propext, Classical.choice, Quot.sound]`).
+- **4,186 lines**, **658 audited non-internal declarations** (`146` new Part VII definitions/theorems for Gap 1, Gap 2, and Gap 3 advancements), pure Lean 4 `v4.36.0` core (`zero external imports`, zero `sorry`/`admit`/`axiom`/`native_decide`, only `[propext, Classical.choice, Quot.sound]`).
 - Build & check locally:
   ```bash
   lean MPSBetheOverlap.lean
   ```
 
 ### 2. Independent Pure-Stdlib Python Verifier (`verify_all.py`)
-- Zero external packages required; executes 4 verification suites (exact `Fraction` YBE/unitarity/crossing/RE, nested $K$-matrices & fused $R$-matrix reductions, overlaps across all 4 symmetry families + exact counterexamples, and adversarial perturbation tests):
+- Zero external packages required; executes 5 verification suites (exact `Fraction` YBE/unitarity/crossing/RE, nested $K$-matrices & fused $R$-matrix reductions, overlaps across all 4 symmetry families + exact counterexamples, adversarial perturbation tests, and Suite 5 Part VII low-rank Gaudin isomorphism / multi-root shifted-$\alpha$ / Sklyanin double-row RE checks):
   ```bash
   python3 verify_all.py
   ```
@@ -45,7 +45,7 @@
 
 ## Repository Contents
 
-- [`MPSBetheOverlap.lean`](MPSBetheOverlap.lean): Pure Lean 4 formalization & machine-checked counterexample proofs (2,609 lines, 654 declarations).
-- [`verify_all.py`](verify_all.py): Pure-stdlib Python verifier (Suites 1–4).
+- [`MPSBetheOverlap.lean`](MPSBetheOverlap.lean): Pure Lean 4 formalization, machine-checked counterexample proofs, & Part VII gap advancements (4,186 lines).
+- [`verify_all.py`](verify_all.py): Pure-stdlib Python verifier (Suites 1–5).
 - [`paper/ORB_PHYS_72_REPORT.md`](paper/ORB_PHYS_72_REPORT.md): Full technical report, complete errata table across `arXiv:2505.20234` & `arXiv:2410.23282`, and honest residual gaps.
 - [`.github/workflows/verify.yml`](.github/workflows/verify.yml): Reproducible CI workflow running Lean 4 `v4.36.0` compilation + nonce-signed axiom audit + `verify_all.py`.
